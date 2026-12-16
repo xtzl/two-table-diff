@@ -239,6 +239,14 @@ td.rowno{color:#A8B1C4;font-variant-numeric:tabular-nums;font-size:11.5px}
 .trunc{padding:10px 12px;font-size:12px;color:var(--amber);background:var(--amber-bg);border-radius:0 0 var(--r) var(--r)}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 
+/* ---------- 公式类型选择 ---------- */
+.fxbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px;padding-top:9px;border-top:1px dashed var(--line2)}
+.fxseg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;flex:none;flex-wrap:wrap}
+.fxseg button{border:0;border-radius:0;padding:0 10px;height:26px;line-height:26px;font-size:12px;color:var(--muted);background:transparent;font-family:ui-monospace,Consolas,monospace}
+.fxseg button:hover{background:#F7F9FC;border:0}
+.fxseg button.on{background:#EEF3FC;color:var(--brand);font-weight:600}
+.fxseg button + button{border-left:1px solid var(--line)}
+
 /* ---------- 视图切换 / 原始数据高亮 ---------- */
 .viewseg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;flex:none}
 .viewseg button{border:0;border-radius:0;padding:0 13px;height:30px;line-height:30px;font-size:12.5px;color:var(--muted);background:transparent}
@@ -521,8 +529,8 @@ tr.rowclick:hover td.rowacts .mini{color:var(--brand);border-color:#A9BFE8}
 /* ============================================================
    版本信息 —— 发版时由 release.js 自动写入，不要手改
    ============================================================ */
-var APP_VERSION = 'v2.2.0';
-var BUILD_TIME = '2026-12-17 00:08';
+var APP_VERSION = 'v2.3.0';
+var BUILD_TIME = '2026-12-17 00:22';
 
 /* ============================================================
    工具函数
@@ -834,6 +842,7 @@ var state = {
   view: 'list',         // 'list' = 差异清单；'raw' = 原始数据高亮
   rawShow: { onlyA: true, onlyB: true, diff: true, fuzzy: true, same: false },
   locate: null,         // 定位到原表的行：{ idx, ai, bi, type, key }
+  fxType: 'sumif',      // 公式类型：sumif | sumifs | sum | subtotal | countif | averageif
 };
 
 var TAGS = { onlyA: '只在表A', onlyB: '只在表B', diff: '值不同', same: '一致', fuzzy: '近似' };
@@ -848,6 +857,20 @@ var SUM_CATS = [
   { k: 'fuzzy', label: '近似一致', crit: '近似*' },
   { k: 'same',  label: '完全一致', crit: '一致' }
 ];
+
+/* 可选的 Excel 公式类型（按钮切换） */
+var FX_TYPES = [
+  { k: 'sumif',     label: 'SUMIF',     tip: '按差异分类求和：表A合计 / 表B合计 / 差额，逐分类 ' + '6 行' },
+  { k: 'sumifs',    label: 'SUMIFS',    tip: '按差异分类求和的多条件写法（SUMIFS）' },
+  { k: 'sum',       label: 'SUM',       tip: '全部行直接求和，最简单' },
+  { k: 'subtotal',  label: 'SUBTOTAL',  tip: '只统计 Excel 里筛选后可见的行（109）' },
+  { k: 'countif',   label: 'COUNTIF',   tip: '按差异分类统计条数（COUNTA / COUNTIF）' },
+  { k: 'averageif', label: 'AVERAGEIF', tip: '按差异分类求平均，没数据的分类显示 -' }
+];
+function fxTypeObj(k){
+  for (var i = 0; i < FX_TYPES.length; i++) if (FX_TYPES[i].k === k) return FX_TYPES[i];
+  return FX_TYPES[0];
+}
 
 var SAMPLE_A =
   '单号\t会员卡号\t消费日期\t金额\t门店\n' +
@@ -1898,6 +1921,14 @@ function renderSum(){
   }
   html += '<span class="sum-note">点列名选中 / 取消，可多选</span></div>';
 
+  var fxCur = fxTypeObj(state.fxType);
+  html += '<div class="fxbar"><span class="sum-lbl">公式类型：</span><div class="fxseg" role="group" aria-label="选择 Excel 公式类型">';
+  for (i = 0; i < FX_TYPES.length; i++){
+    var ft = FX_TYPES[i];
+    html += '<button type="button" class="fxopt' + (state.fxType === ft.k ? ' on' : '') + '" data-act="fxopt" data-fx="' + ft.k + '" aria-pressed="' + (state.fxType === ft.k) + '" title="' + esc(ft.tip) + '">' + ft.label + '</button>';
+  }
+  html += '</div><span class="sum-note">选一种公式 → 点各列右上角「复制公式（Excel）」；当前：' + esc(fxCur.tip) + '</span></div>';
+
   var blocks = '';
   for (i = 0; i < numIdxs.length; i++){
     var pidx = numIdxs[i];
@@ -1946,20 +1977,21 @@ function sumBlock(pair, pairIdx, rows){
     body += sumRow(sc.label, sc.k, v.n, v.a, v.b, v.b - v.a, dec, '');
   }
 
+  var fxC = fxTypeObj(state.fxType);
   var html = '<div class="sum-block">' +
     '<div class="sum-bhd"><span class="sum-bname">' + esc(pairName(pair)) + ' · 分类汇总</span>' +
       (all.sk ? '<span class="sum-skip">已忽略 ' + all.sk + ' 个非数字单元格</span>' : '') +
-      (rows.length ? '<button type="button" class="mini" data-act="fx" data-pi="' + pairIdx + '" title="复制可直接粘进 Excel 的 SUMIF 公式表：先把「复制清单」粘贴到 A1，再粘贴公式表">复制公式（Excel）</button>' : '') +
+      (rows.length ? '<button type="button" class="mini" data-act="fx" data-pi="' + pairIdx + '" title="复制「' + fxC.label + '」公式表（可直接粘进 Excel）：先把「复制清单」粘贴到 A1，再粘贴公式表">复制 ' + fxC.label + ' 公式（Excel）</button>' : '') +
     '</div>' +
     '<table class="sumtab"><thead><tr><th>差异分类</th><th>条数</th><th>表A 合计</th><th>表B 合计</th><th>差额（表B−表A）</th></tr></thead><tbody>' +
     body +
     '</tbody></table>';
 
   if (rows.length){
-    var fx = fxFormulas(pairIdx, rows);
-    html += '<details class="sum-fx"><summary>查看 Excel 公式写法</summary>';
-    html += '<code>表A合计（全部）　' + esc(fx[0].fA) + '\n表B合计（全部）　' + esc(fx[0].fB) + '\n只在表A　' + esc(fx[1].fA) + '\n只在表B　' + esc(fx[2].fB) + '\n差额（值不同）　' + esc(fx[3].fD) + '</code>';
-    html += '<div class="fxnote">公式按「复制清单」粘贴到 Excel 的 A1 单元格（第 1 行是表头）来写的：A 列是差异类型，对照列依次排在后面。点右上角「复制公式（Excel）」可以得到整套分类公式表。</div>';
+    var grid = fxGrid(pairIdx, rows, state.fxType);
+    html += '<details class="sum-fx"><summary>查看 Excel 公式写法（' + esc(fxC.label) + '）</summary>';
+    html += '<code>' + esc(fxPreviewText(grid)) + '</code>';
+    html += '<div class="fxnote">' + esc(fxNoteText(state.fxType)) + '</div>';
     html += '</details>';
   }
   html += '</div>';
@@ -2004,14 +2036,99 @@ function fxFormulas(pairIdx, rows){
   return out;
 }
 
-function buildFormulaTSV(pairIdx){
-  var rows = currentRows();
-  var fx = fxFormulas(pairIdx, rows);
-  var lines = ['差异分类\t条数\t表A合计\t表B合计\t差额(表B−表A)'];
-  for (var i = 0; i < fx.length; i++){
-    lines.push([fx[i].label, fx[i].n, fx[i].fA, fx[i].fB, fx[i].fD].join('\t'));
+/* 生成所选公式类型的二维表（表头 + 数据行，单元格是数字或 Excel 公式字符串）。
+   布局假设：「复制清单」粘贴到 Excel 的 A1：A 列差异类型、B 列比对键，接着 P 列表A值、P 列表B值，数据在第 2~N+1 行 */
+function fxGrid(pairIdx, rows, type){
+  type = type || state.fxType || 'sumif';
+  var r = state.result;
+  var P = r.pairs.length;
+  var n = rows.length;
+  var R = n + 1;
+  var colA = colLetter(3 + pairIdx);
+  var colB = colLetter(3 + P + pairIdx);
+  var rngA = '$' + colA + '$2:$' + colA + '$' + R;
+  var rngB = '$' + colB + '$2:$' + colB + '$' + R;
+  var rngK = '$A$2:$A$' + R;
+  var cnt = { onlyA: 0, onlyB: 0, diff: 0, fuzzy: 0, same: 0 };
+  for (var i = 0; i < rows.length; i++){ if (cnt[rows[i].type] !== undefined) cnt[rows[i].type]++; }
+  var grid = { type: type, head: [], rows: [] };
+  var c, sc, crit, sa, sb, cc, aa, bb;
+
+  if (type === 'sum'){
+    grid.head = ['汇总项', '表A合计', '表B合计', '差额(表B−表A)'];
+    grid.rows.push(['全部', '=SUM(' + rngA + ')', '=SUM(' + rngB + ')', '=SUM(' + rngB + ')-SUM(' + rngA + ')']);
+    return grid;
+  }
+  if (type === 'subtotal'){
+    grid.head = ['汇总项（只算筛选后可见行）', '表A可见合计', '表B可见合计', '差额(表B−表A)'];
+    grid.rows.push(['全部可见行', '=SUBTOTAL(109,' + rngA + ')', '=SUBTOTAL(109,' + rngB + ')', '=SUBTOTAL(109,' + rngB + ')-SUBTOTAL(109,' + rngA + ')']);
+    return grid;
+  }
+  if (type === 'countif'){
+    grid.head = ['差异分类', '条数（COUNTIF）'];
+    grid.rows.push(['全部', '=COUNTA(' + rngK + ')']);
+    for (c = 1; c < SUM_CATS.length; c++){
+      grid.rows.push([SUM_CATS[c].label, '=COUNTIF(' + rngK + ',"' + SUM_CATS[c].crit + '")']);
+    }
+    return grid;
+  }
+  if (type === 'averageif'){
+    grid.head = ['差异分类', '表A平均', '表B平均', '平均差额(表B−表A)'];
+    grid.rows.push(['全部',
+      '=IFERROR(AVERAGE(' + rngA + '),"-")',
+      '=IFERROR(AVERAGE(' + rngB + '),"-")',
+      '=IFERROR(AVERAGE(' + rngB + ')-AVERAGE(' + rngA + '),"-")']);
+    for (c = 1; c < SUM_CATS.length; c++){
+      cc = SUM_CATS[c];
+      crit = '"' + cc.crit + '"';
+      aa = 'AVERAGEIF(' + rngK + ',' + crit + ',' + rngA + ')';
+      bb = 'AVERAGEIF(' + rngK + ',' + crit + ',' + rngB + ')';
+      grid.rows.push([cc.label, '=IFERROR(' + aa + ',"-")', '=IFERROR(' + bb + ',"-")', '=IFERROR(' + bb + '-' + aa + ',"-")']);
+    }
+    return grid;
+  }
+
+  /* sumif（默认） / sumifs */
+  var useIfs = (type === 'sumifs');
+  grid.head = ['差异分类', '条数', '表A合计', '表B合计', '差额(表B−表A)'];
+  grid.rows.push(['全部', n, '=SUM(' + rngA + ')', '=SUM(' + rngB + ')', '=SUM(' + rngB + ')-SUM(' + rngA + ')']);
+  for (c = 1; c < SUM_CATS.length; c++){
+    sc = SUM_CATS[c];
+    crit = '"' + sc.crit + '"';
+    sa = useIfs ? 'SUMIFS(' + rngA + ',' + rngK + ',' + crit + ')' : 'SUMIF(' + rngK + ',' + crit + ',' + rngA + ')';
+    sb = useIfs ? 'SUMIFS(' + rngB + ',' + rngK + ',' + crit + ')' : 'SUMIF(' + rngK + ',' + crit + ',' + rngB + ')';
+    grid.rows.push([sc.label, cnt[sc.k], '=' + sa, '=' + sb, '=' + sb + '-' + sa]);
+  }
+  return grid;
+}
+
+function fxPreviewText(grid){
+  var lines = [];
+  for (var i = 0; i < grid.rows.length && i < 8; i++) lines.push(grid.rows[i].join('\t'));
+  return lines.join('\n');
+}
+
+function fxNoteText(k){
+  var base = '公式按「复制清单」粘贴到 Excel 的 A1 单元格（第 1 行是表头）来写的：A 列差异类型、B 列比对键，接着是各对照列的表A值、表B值。点右上角按钮可复制整套「' + fxTypeObj(k).label + '」公式表。';
+  if (k === 'sum') return base + ' SUM 只算全部行；要按分类算请切到 SUMIF / SUMIFS / COUNTIF。';
+  if (k === 'subtotal') return base + ' SUBTOTAL 会跟着 Excel 的筛选 / 隐藏行自动更新（109 = 忽略隐藏行求和）。';
+  if (k === 'countif') return base + ' COUNTA / COUNTIF 只统计条数，不看金额列。';
+  if (k === 'averageif') return base + ' AVERAGEIF 求平均，没有数据的分类返回 - ，用 IFERROR 包住不会报错。';
+  if (k === 'sumifs') return base + ' SUMIFS 与 SUMIF 结果一致，只是写法是多条件版本。';
+  return base;
+}
+
+function gridToTSV(grid){
+  var lines = [];
+  if (grid.head && grid.head.length) lines.push(grid.head.join('\t'));
+  for (var i = 0; i < grid.rows.length; i++){
+    lines.push(grid.rows[i].map(function(v){ return String(v === null || v === undefined ? '' : v).replace(/[\t\r\n]+/g, ' '); }).join('\t'));
   }
   return lines.join('\r\n');
+}
+
+function buildFormulaTSV(pairIdx, type){
+  return gridToTSV(fxGrid(pairIdx, currentRows(), type || state.fxType));
 }
 
 function buildSumTSV(){
@@ -2540,12 +2657,20 @@ function bind(){
         if (ok) toast('已复制汇总表，可直接粘进 Excel');
         else toast('复制失败', true);
       });
+    } else if (act === 'fxopt'){
+      var fk = el.dataset.fx;
+      var ft = fxTypeObj(fk);
+      state.fxType = ft.k;
+      renderSum();
+      scheduleSaveDraft();
+      toast('公式已切换为 ' + ft.label);
     } else if (act === 'fx'){
       var idx = parseInt(el.dataset.pi, 10);
       if (isNaN(idx)) return;
+      var fObj = fxTypeObj(state.fxType);
       var fx = buildFormulaTSV(idx);
       copyText(fx).then(function(ok){
-        if (ok) toast('已复制公式表：先把「复制清单」粘到 A1，再粘这份公式');
+        if (ok) toast('已复制 ' + fObj.label + ' 公式表：先把「复制清单」粘到 A1，再粘这份公式');
         else toast('复制失败', true);
       });
     }
@@ -2799,6 +2924,7 @@ function saveDraft(){
       q: state.query,
       view: state.view,
       rs: state.rawShow,
+      fx: state.fxType,
       dl: $('delimSel').value
     }));
   } catch(e){}
@@ -2832,6 +2958,9 @@ function loadDraft(){
     }
     if (typeof d.q === 'string') state.query = d.q;
     if (d.view === 'raw' || d.view === 'list') state.view = d.view;
+    if (typeof d.fx === 'string'){
+      for (var fxI = 0; fxI < FX_TYPES.length; fxI++) if (FX_TYPES[fxI].k === d.fx) state.fxType = d.fx;
+    }
     if (d.rs && typeof d.rs === 'object'){
       state.rawShow = {
         onlyA: d.rs.onlyA !== false,
@@ -2899,6 +3028,8 @@ window.__DIFF__ = {
   buildSumTSV: buildSumTSV,
   buildFormulaTSV: buildFormulaTSV,
   fxFormulas: fxFormulas,
+  fxGrid: fxGrid,
+  FX_TYPES: FX_TYPES,
   catSums: catSums,
   sumBlock: sumBlock,
   guessPairs: guessPairs,
