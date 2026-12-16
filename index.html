@@ -3,8 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="把两张表分别粘贴进来，自动找出单号缺失、金额对不上的差异记录。纯本地运行，数据不上传。">
+<meta name="description" content="把两张表分别粘贴进来，自动找出单号缺失、金额对不上的差异记录；可左右自由配对比较列、按分类汇总求和并复制 Excel 公式。纯本地运行，数据不上传。">
+<meta name="theme-color" content="#2F5597">
 <title>两表差异比对</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232F5597'/%3E%3Crect x='13' y='15' width='16' height='34' rx='3' fill='none' stroke='%23fff' stroke-width='4'/%3E%3Crect x='35' y='15' width='16' height='34' rx='3' fill='none' stroke='%23fff' stroke-width='4'/%3E%3Cpath d='M18 25h6M18 32h6M40 25h6M40 32h6' stroke='%23fff' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none !important}
@@ -24,7 +26,7 @@ body{
 .app{max-width:1360px;margin:0 auto;padding:22px 20px 64px}
 
 /* ---------- header ---------- */
-.hdr{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:18px;flex-wrap:wrap}
+.hdr{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:16px;flex-wrap:wrap}
 .hdr-l{display:flex;align-items:center;gap:12px}
 .logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(160deg,#3E68AE,#2F5597);display:grid;place-items:center;flex:none}
 .hdr h1{font-size:19px;font-weight:600;letter-spacing:-.01em}
@@ -51,12 +53,12 @@ body{
 .pane-meta{margin-left:auto;font-size:11.5px;color:#A8B1C4;font-variant-numeric:tabular-nums;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pane-meta.ok{color:var(--green)}
 textarea{
-  width:100%;min-height:212px;border:0;outline:0;resize:vertical;display:block;
-  padding:12px 13px;font-family:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace;
+  width:100%;min-height:176px;border:0;outline:0;resize:vertical;display:block;
+  padding:11px 13px;font-family:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace;
   font-size:12.5px;line-height:1.65;color:var(--txt);background:#FCFDFE;tab-size:8;
 }
 textarea::placeholder{color:#A8B1C4}
-.pane-ft{display:flex;align-items:center;gap:8px;padding:8px 13px;border-top:1px solid var(--line2);background:#FAFBFD;flex-wrap:wrap;row-gap:6px}
+.pane-ft{display:flex;align-items:center;gap:8px;padding:7px 13px;border-top:1px solid var(--line2);background:#FAFBFD;flex-wrap:wrap;row-gap:6px}
 .chk{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--muted);cursor:pointer;user-select:none}
 .chk input{width:14px;height:14px;accent-color:var(--brand);cursor:pointer;margin:0}
 .link{background:none;border:0;color:var(--brand);font-size:12.5px;cursor:pointer;padding:2px 4px;border-radius:5px;font-family:inherit}
@@ -68,21 +70,27 @@ button:active{transform:translateY(.5px)}
 button:disabled{opacity:.45;cursor:not-allowed;transform:none}
 button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
 button.primary:hover{background:#274880;border-color:#274880}
+.mini{font-size:12px;padding:4px 10px;border-radius:7px;border:1px solid var(--line);background:#fff;color:#475467;line-height:1.5}
+.mini:hover{border-color:#C3CEE3;background:#FAFBFD;color:var(--txt)}
+
+/* 收起输入区 */
+.panes.collapsed textarea,.panes.collapsed .pane-ft{display:none}
+.panes.collapsed .pane-hd{border-bottom:0}
+.pane-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 2px 0}
+.pane-bar .hint{margin-left:auto}
+.pane-bar .hint b{color:#667085;font-weight:500}
 
 /* ---------- settings ---------- */
-.settings{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:13px 15px;margin-top:14px;display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.settings{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:13px 15px;margin-top:10px;display:flex;gap:16px 24px;align-items:flex-start;flex-wrap:wrap}
 .field{display:flex;flex-direction:column;gap:7px;min-width:0;flex:none}
-.field.grow{flex:1 1 340px;min-width:260px}
+.field.full{flex:1 1 100%;min-width:0}
 .field>label{font-size:11.5px;color:var(--muted);font-weight:500;letter-spacing:.02em}
+.field>label .sub{font-weight:400;color:#98A2B3;margin-left:4px}
 select{font-family:inherit;font-size:13px;padding:6px 26px 6px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--txt);cursor:pointer;outline:0;appearance:none;max-width:360px;
   background-image:url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B7590' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right 8px center}
 select:focus{border-color:#A9BFE8;box-shadow:0 0 0 3px rgba(47,85,151,.08)}
-.chips{display:flex;gap:6px;flex-wrap:wrap;min-height:30px;align-items:center}
-.chip{border:1px solid var(--line);background:#fff;border-radius:7px;padding:4px 10px;font-size:12.5px;cursor:pointer;color:var(--muted);transition:.12s;font-family:inherit;line-height:1.5}
-.chip:hover{border-color:#C3CEE3;color:var(--txt)}
-.chip.on{background:#EEF3FC;border-color:#A9BFE8;color:var(--brand);font-weight:500}
-.hint{font-size:12px;color:#A8B1C4}
+.hint{font-size:12px;color:#98A2B3}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;height:31px;flex:none}
 .key-pair{display:flex;align-items:center;gap:7px;flex-wrap:nowrap}
 .key-pair select{flex:1 1 0;min-width:0;max-width:238px}
@@ -96,9 +104,17 @@ select:focus{border-color:#A9BFE8;box-shadow:0 0 0 3px rgba(47,85,151,.08)}
 .autonote{flex-basis:100%;font-size:11.5px;color:#98A2B3;line-height:1.65;margin:-4px 0 0}
 .autonote code{font-family:ui-monospace,Consolas,monospace;font-size:11px;background:#F4F6FA;padding:1px 5px;border-radius:4px;border:1px solid var(--line2);color:#667085}
 
+/* 值比对列配对 */
+.pairs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pair-row{display:flex;align-items:center;gap:5px;background:#FAFBFD;border:1px solid var(--line);border-radius:8px;padding:4px 6px;max-width:100%}
+.pair-row select{font-size:12.5px;padding:4px 24px 4px 8px;max-width:228px;border-radius:6px}
+.pair-del{border:0;background:none;color:#98A2B3;font-size:16px;line-height:1;padding:3px 5px;border-radius:5px;width:24px;height:24px;display:grid;place-items:center}
+.pair-del:hover{background:#FEF3F2;color:var(--red);border:0}
+.pair-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
 /* ---------- stats ---------- */
-.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:18px}
-.stat{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:var(--r);padding:12px 14px;cursor:pointer;transition:.14s;user-select:none}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:var(--r);padding:11px 14px 10px;cursor:pointer;transition:.14s;user-select:none}
 .stat:hover{border-color:#C3CEE3;border-left-color:inherit;transform:translateY(-1px)}
 .stat.on{background:#F7F9FD;box-shadow:0 0 0 3px rgba(47,85,151,.08);border-color:#A9BFE8}
 .stat.red{border-left-color:var(--red)}
@@ -113,6 +129,9 @@ select:focus{border-color:#A9BFE8;box-shadow:0 0 0 3px rgba(47,85,151,.08)}
 .stat.green .stat-v{color:var(--green)}
 .stat.purple .stat-v{color:#6941C6}
 .stat-k{font-size:12px;color:var(--muted);margin-top:3px}
+.stat-s{font-size:11.5px;color:#475467;margin-top:3px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:16px}
+.stat-s.bad{color:var(--red)}
+.stat-s.ok{color:var(--green)}
 
 /* ---------- warnings ---------- */
 .warn{background:var(--amber-bg);border:1px solid #FEDF89;color:var(--amber);border-radius:8px;padding:9px 12px;font-size:12.5px;margin-top:12px;line-height:1.55}
@@ -121,6 +140,44 @@ select:focus{border-color:#A9BFE8;box-shadow:0 0 0 3px rgba(47,85,151,.08)}
 .info{background:#EFF8FF;border:1px solid #B2DDFF;color:#175CD3;border-radius:8px;padding:9px 12px;font-size:12.5px;margin-top:12px;line-height:1.55}
 .info b{font-weight:600}
 .info code{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;background:#fff;padding:1px 5px;border-radius:4px;border:1px solid #B2DDFF}
+
+/* ---------- 汇总求和 ---------- */
+.sumcard{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:13px 15px 14px;margin-top:14px}
+.sum-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sum-title{font-size:13.5px;font-weight:600}
+.sum-scope{font-size:12px;color:var(--muted);margin-left:2px}
+.sum-hd .mini{margin-left:auto}
+.sum-chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px}
+.sum-lbl{font-size:12px;color:var(--muted)}
+.sum-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:#fff;border-radius:7px;padding:4px 11px;font-size:12.5px;cursor:pointer;color:var(--muted);line-height:1.5;transition:.12s}
+.sum-chip:hover{border-color:#C3CEE3;color:var(--txt)}
+.sum-chip.on{background:#EEF3FC;border-color:#A9BFE8;color:var(--brand);font-weight:600}
+.sum-chip .sig{font-family:ui-monospace,Consolas,monospace;font-size:11px;opacity:.8}
+.sum-note{font-size:11.5px;color:#98A2B3;margin-left:2px}
+.sum-empty{font-size:12.5px;color:var(--muted);padding:10px 0 2px;line-height:1.7}
+.sum-block{margin-top:12px;border:1px solid var(--line2);border-radius:9px;overflow:hidden;background:#fff}
+.sum-bhd{display:flex;align-items:center;gap:8px;padding:8px 11px;background:#FAFBFD;border-bottom:1px solid var(--line2);flex-wrap:wrap}
+.sum-bname{font-size:12.5px;font-weight:600}
+.sum-bhd .mini{margin-left:auto}
+table.sumtab{width:100%;border-collapse:collapse;font-size:12.5px}
+.sumtab th{background:#fff;color:var(--muted);font-weight:600;font-size:11.5px;text-align:right;padding:7px 12px;border-bottom:1px solid var(--line2);white-space:nowrap}
+.sumtab th:first-child,.sumtab td:first-child{text-align:left}
+.sumtab td{padding:6px 12px;border-bottom:1px solid var(--line2);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;color:#344054}
+.sumtab tr:last-child td{border-bottom:0}
+.sumtab tr.tot td{font-weight:600;background:#FAFBFD;color:var(--txt)}
+.sumtab td.cnt{color:var(--muted)}
+.sumval{background:none;border:0;border-bottom:1px dashed #C3CEE3;padding:1px 3px;margin:0 -3px;font:inherit;font-variant-numeric:tabular-nums;color:inherit;border-radius:4px;cursor:copy;line-height:1.5}
+.sumval:hover{background:#EEF3FC;border-bottom-style:solid;border-color:#A9BFE8}
+.sumval.neg{color:var(--red)}
+.sumval.zero{color:#A8B1C4}
+.sum-skip{font-size:11.5px;color:#98A2B3}
+.sum-fx{border-top:1px dashed var(--line2)}
+.sum-fx summary{cursor:pointer;padding:6px 12px;color:var(--brand);font-size:12px;user-select:none;list-style:none}
+.sum-fx summary::-webkit-details-marker{display:none}
+.sum-fx summary:before{content:"▸ ";color:#98A2B3}
+.sum-fx[open] summary:before{content:"▾ "}
+.sum-fx code{display:block;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;background:#F7F9FC;border:1px solid var(--line2);border-radius:6px;padding:6px 9px;margin:0 12px 6px;white-space:pre-wrap;word-break:break-all;color:#475467;line-height:1.6}
+.sum-fx .fxnote{font-size:11.5px;color:#98A2B3;padding:0 12px 8px;line-height:1.6}
 
 /* ---------- toolbar ---------- */
 .toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:16px 0 10px;flex-wrap:wrap}
@@ -131,9 +188,9 @@ select:focus{border-color:#A9BFE8;box-shadow:0 0 0 3px rgba(47,85,151,.08)}
 .tab:hover{background:#EAEEF6;color:var(--txt)}
 .tab.on{background:#fff;border-color:var(--line);color:var(--txt);font-weight:500;box-shadow:0 1px 2px rgba(16,24,40,.04)}
 .count{font-size:12px;color:var(--muted);margin-left:4px;font-variant-numeric:tabular-nums}
-.actions{display:flex;gap:8px;align-items:center}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .search{position:relative;display:flex;align-items:center}
-.search input{width:176px;padding:7px 10px 7px 30px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-family:inherit;outline:0;background:#fff;color:var(--txt)}
+.search input{width:196px;padding:7px 10px 7px 30px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-family:inherit;outline:0;background:#fff;color:var(--txt)}
 .search input:focus{border-color:#A9BFE8;box-shadow:0 0 0 3px rgba(47,85,151,.08)}
 .search input::-webkit-search-cancel-button{cursor:pointer}
 .search svg{position:absolute;left:10px;color:#98A2B3;pointer-events:none}
@@ -143,7 +200,7 @@ select:focus{border-color:#A9BFE8;box-shadow:0 0 0 3px rgba(47,85,151,.08)}
 .tol-unit{font-size:12.5px;color:var(--muted)}
 
 /* ---------- table ---------- */
-.table-wrap{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:auto;max-height:min(60vh,620px)}
+.table-wrap{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:auto;max-height:min(62vh,660px)}
 table{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px}
 thead th{position:sticky;top:0;background:#F7F9FC;text-align:left;padding:9px 12px;font-weight:600;font-size:11.5px;color:var(--muted);border-bottom:1px solid var(--line);white-space:nowrap;z-index:2;letter-spacing:.02em}
 tbody td{padding:8px 12px;border-bottom:1px solid var(--line2);white-space:nowrap;vertical-align:middle}
@@ -176,8 +233,9 @@ td.rowno{color:#A8B1C4;font-variant-numeric:tabular-nums;font-size:11.5px}
 .now{color:var(--red);font-weight:600}
 .pnow{color:#6941C6;font-weight:600}
 .hl{display:inline-block;background:#FEF0C7;color:#93370D;border-radius:2px;padding:0 1px}
-.empty{padding:64px 20px;text-align:center;color:var(--muted);font-size:13px;line-height:1.8}
+.empty{padding:56px 20px;text-align:center;color:var(--muted);font-size:13px;line-height:1.9}
 .empty svg{display:block;margin:0 auto 12px;opacity:.5}
+.empty b{color:#475467;font-weight:600}
 .trunc{padding:10px 12px;font-size:12px;color:var(--amber);background:var(--amber-bg);border-radius:0 0 var(--r) var(--r)}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 
@@ -185,21 +243,29 @@ td.rowno{color:#A8B1C4;font-variant-numeric:tabular-nums;font-size:11.5px}
   .app{padding:16px 14px 48px}
   .panes{grid-template-columns:minmax(0,1fr)}
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .settings{gap:16px}
+  .settings{gap:14px 18px}
   .field.grow{flex:1 1 100%;min-width:0}
   .toolbar{align-items:flex-start;flex-direction:column}
+  .search input{width:100%}
+  .actions{width:100%}
+  .pair-row{flex:1 1 100%}
+  .pair-row select{flex:1 1 0;max-width:none;min-width:0}
+  .pane-bar .hint{display:none}
+  .sumtab th,.sumtab td{padding:6px 8px}
+  .sumtab th:nth-child(2),.sumtab td:nth-child(2){display:none}
 }
 @media(max-width:560px){
   .pane-t{display:none}
   .link{font-size:12px}
   .stat-v{font-size:22px}
-  .settings{gap:14px 18px}
+  .settings{gap:12px 16px}
   .hdr h1{font-size:17px}
+  .stat-s{font-size:11px}
 }
 </style>
 </head>
 <body>
-<h2 class="sr-only">两表差异比对工具：粘贴两张表的数据，自动找出单号缺失与金额不一致的记录</h2>
+<h2 class="sr-only">两表差异比对工具：粘贴两张表的数据，自动找出单号缺失与金额不一致的记录，并可按分类求和</h2>
 
 <div class="upd" id="updBar" hidden>
   <span>有新版本 <b id="updVer"></b> 可用，当前是 <b id="curVer"></b></span>
@@ -220,7 +286,7 @@ td.rowno{color:#A8B1C4;font-variant-numeric:tabular-nums;font-size:11.5px}
       </div>
       <div>
         <h1>两表差异比对</h1>
-        <p>左边粘表 A，右边粘表 B，自动找出单号缺失、金额对不上的记录</p>
+        <p>左边粘表 A，右边粘表 B，自动找出单号缺失、金额对不上的记录，并可按分类求和</p>
       </div>
     </div>
     <div class="hdr-r">
@@ -230,11 +296,11 @@ td.rowno{color:#A8B1C4;font-variant-numeric:tabular-nums;font-size:11.5px}
         </svg>
         纯浏览器本地运行 · 数据不上传
       </div>
-      <span class="ver" id="verTag">v1.0.0</span>
+      <span class="ver" id="verTag">v2.0.0</span>
     </div>
   </header>
 
-  <section class="panes">
+  <section class="panes" id="panes">
     <div class="pane">
       <div class="pane-hd">
         <span class="badge badge-a">表 A</span>
@@ -267,9 +333,16 @@ td.rowno{color:#A8B1C4;font-variant-numeric:tabular-nums;font-size:11.5px}
     </div>
   </section>
 
+  <div class="pane-bar">
+    <button type="button" class="mini" id="btnCollapse">收起输入区 ▲</button>
+    <button type="button" class="mini" id="btnSwap">交换 A ↔ B</button>
+    <button type="button" class="mini" id="btnClearAll">清空全部</button>
+    <span class="hint" id="ptHint">从 Excel 复制粘贴即可，结果自动出现，不需要点按钮</span>
+  </div>
+
   <section class="settings">
     <div class="field">
-      <label>比对键（两边列位置不同也能选）</label>
+      <label>比对键（用哪一列配对）</label>
       <div class="key-pair">
         <select id="keySelA" aria-label="表A用哪一列"><option value="0">第 1 列</option></select>
         <span class="kp-sep">↔</span>
@@ -290,10 +363,6 @@ td.rowno{color:#A8B1C4;font-variant-numeric:tabular-nums;font-size:11.5px}
         <span class="tol-unit">秒</span>
       </div>
     </div>
-    <div class="field grow">
-      <label>同时比对这几列的值（可多选，用来抓「单号相同但金额不同」）</label>
-      <div class="chips" id="cmpChips"><span class="hint">粘贴数据后这里会列出可选的列</span></div>
-    </div>
     <div class="field">
       <label for="delimSel">列分隔</label>
       <select id="delimSel">
@@ -309,12 +378,26 @@ td.rowno{color:#A8B1C4;font-variant-numeric:tabular-nums;font-size:11.5px}
       <label>选项</label>
       <label class="chk"><input type="checkbox" id="ignoreCase" checked> 忽略大小写</label>
     </div>
+
+    <div class="field full">
+      <label>要比对哪些列的值<span class="sub">左右可以各选各的列，比如表A「金额」↔ 表B「实收金额」，列位置不同也能对上</span></label>
+      <div class="pairs" id="pairList"></div>
+      <div class="pair-tools">
+        <button type="button" class="mini" id="btnAddPair">＋ 添加对照列</button>
+        <button type="button" class="mini" id="btnAutoPair">按列名自动匹配</button>
+        <button type="button" class="mini" id="btnClearPairs">清空对照列</button>
+        <span class="hint">只填了单号、金额两列也能比：键选单号，对照列选金额</span>
+      </div>
+    </div>
+
     <p class="autonote">自动处理：清洗首尾的反引号 / 引号 / 逗号等符号，并把 <code>2026/9/10 8:37:15</code> 与 <code>2026-09-10 08:37:15</code> 视为同一时刻　·　粘贴的内容会自动存到本机浏览器，不会上传</p>
   </section>
 
   <section id="warnBox"></section>
 
   <section class="stats" id="stats"></section>
+
+  <section class="sumcard" id="sumCard" hidden></section>
 
   <div class="toolbar">
     <div class="tb-left">
@@ -326,7 +409,7 @@ td.rowno{color:#A8B1C4;font-variant-numeric:tabular-nums;font-size:11.5px}
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
           <circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/>
         </svg>
-        <input type="search" id="qInput" placeholder="搜索结果…" autocomplete="off">
+        <input type="search" id="qInput" placeholder="搜单号 / 金额 / 日期…" autocomplete="off">
       </div>
       <button type="button" id="btnCopy">复制清单</button>
       <button type="button" class="primary" id="btnCsv">导出 CSV</button>
@@ -344,8 +427,8 @@ td.rowno{color:#A8B1C4;font-variant-numeric:tabular-nums;font-size:11.5px}
 /* ============================================================
    版本信息 —— 发版时由 release.js 自动写入，不要手改
    ============================================================ */
-var APP_VERSION = 'v1.5.0';
-var BUILD_TIME = '2026-11-27 01:06';
+var APP_VERSION = 'v2.0.0';
+var BUILD_TIME = '2026-12-16 22:36';
 
 /* ============================================================
    工具函数
@@ -453,6 +536,33 @@ function valuesEqual(a, b, ignoreCase){
   var da = parseDate(na), db = parseDate(nb);
   if (da !== null && db !== null) return da === db;
   return false;
+}
+
+/* 千分位数字格式；dec 为小数位数（0 或 2） */
+function fmtNum(n, dec){
+  if (n === null || n === undefined || !isFinite(n)) n = 0;
+  var r = Math.round(n * 100) / 100;
+  var neg = r < 0;
+  r = Math.abs(r);
+  var s = r.toFixed(dec ? 2 : 0);
+  var parts = s.split('.');
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return (neg ? '-' : '') + parts[0] + (parts[1] ? '.' + parts[1] : '');
+}
+
+function rawNum(n){
+  return String(Math.round(n * 100) / 100);
+}
+
+/* Excel 列号：1→A，27→AA */
+function colLetter(n){
+  var s = '';
+  while (n > 0){
+    var m = (n - 1) % 26;
+    s = String.fromCharCode(65 + m) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
 }
 
 /* ============================================================
@@ -615,7 +725,7 @@ var state = {
   keyIndexA: 0,
   keyIndexB: 0,
   linkKey: true,
-  cmpIndexes: [],
+  pairs: [],            // [{a: 表A列, b: 表B列, sum: 是否参与求和}]
   delim: 'auto',
   ignoreCase: true,
   matchMode: 'exact',
@@ -623,12 +733,24 @@ var state = {
   filter: 'all',
   query: '',
   expanded: -1,
+  collapsed: false,
   result: null,
-  cmpTouched: false,
-  colSig: ''
+  colSig: '',
+  restoredPairs: false
 };
 
 var TAGS = { onlyA: '只在表A', onlyB: '只在表B', diff: '值不同', same: '一致', fuzzy: '近似' };
+var RANK = { diff: 0, onlyA: 1, onlyB: 2, fuzzy: 3, same: 4 };
+
+/* 汇总/公式里的分类 */
+var SUM_CATS = [
+  { k: 'all',   label: '全部',     crit: null },
+  { k: 'onlyA', label: '只在表A',  crit: '只在表A' },
+  { k: 'onlyB', label: '只在表B',  crit: '只在表B' },
+  { k: 'diff',  label: '值不同',   crit: '值不同' },
+  { k: 'fuzzy', label: '近似一致', crit: '近似*' },
+  { k: 'same',  label: '完全一致', crit: '一致' }
+];
 
 var SAMPLE_A =
   '单号\t会员卡号\t消费日期\t金额\t门店\n' +
@@ -685,28 +807,51 @@ function readSide(side){
   };
 }
 
+/* 某列的数字情况：n=可解析为数字的个数，tot=非空格子数，ok=可当数字列求和，dec=是否有小数 */
+function numInfo(side, idx){
+  var info = state[side];
+  if (!info) return { n: 0, tot: 0, ok: false, dec: false };
+  if (!info._num) info._num = {};
+  if (info._num[idx]) return info._num[idx];
+
+  var n = 0, tot = 0, dec = false;
+  for (var i = 0; i < info.rows.length; i++){
+    var raw = info.rows[i][idx];
+    if (raw === undefined || raw === null) continue;
+    if (String(raw).trim() === '') continue;
+    tot++;
+    var x = parseNumber(raw);
+    if (x !== null){
+      n++;
+      if (Math.abs(x - Math.round(x)) > 1e-9) dec = true;
+    }
+  }
+  var r = { n: n, tot: tot, ok: tot > 0 && n / tot >= 0.7, dec: dec };
+  info._num[idx] = r;
+  return r;
+}
+
+function isNumCol(side, idx){
+  return numInfo(side, idx).ok;
+}
+
 /* ============================================================
    列名 / 列选择 UI
    ============================================================ */
-function colName(idx){
-  var A = state.A, B = state.B;
-  var a = A && A.header && A.header[idx] ? A.header[idx] : '';
-  var b = B && B.header && B.header[idx] ? B.header[idx] : '';
-  if (a) return a + (b && b !== a ? ' / ' + b : '');
-  if (b) return b;
+function colNameOf(side, idx){
+  var info = state[side];
+  if (info && info.header && info.header[idx]) return info.header[idx];
   return '第' + (idx + 1) + '列';
 }
 
-function shortName(idx){
-  var A = state.A, B = state.B;
-  var a = A && A.header && A.header[idx] ? A.header[idx] : '';
-  var b = B && B.header && B.header[idx] ? B.header[idx] : '';
-  if (a) return a;
-  if (b) return b;
-  return '第' + (idx + 1) + '列';
+/* 对照列名字：两边同名就显示一个，不同显示 A名 ↔ B名；A 无标题时用 B 的 */
+function pairName(p){
+  var na = colNameOf('A', p.a), nb = colNameOf('B', p.b);
+  if (na === nb) return na;
+  if (/^第\d+列$/.test(na) && !/^第\d+列$/.test(nb)) return nb;
+  if (/^第\d+列$/.test(nb) && !/^第\d+列$/.test(na)) return na;
+  return na + ' ↔ ' + nb;
 }
-
-var AMOUNT_RE = /(金额|实收|应收|交易额|支付|价格|单价|amount|price|total|money)/i;
 
 /* 取该列第一个非空值做样本，帮用户在几十列里认出要用哪一列 */
 function colSample(rows, idx){
@@ -718,42 +863,187 @@ function colSample(rows, idx){
   return '';
 }
 
-function makeKeyOption(side, idx){
+function colLabel(side, idx){
   var info = state[side];
+  var name = (info && info.header && info.header[idx]) ? info.header[idx] : '第' + (idx + 1) + '列';
+  var ex = colSample(info ? info.rows : null, idx);
+  return name + '（第' + (idx + 1) + '列）' + (ex ? ' · 例 ' + ex : '');
+}
+
+function makeKeyOption(side, idx){
   var opt = document.createElement('option');
   opt.value = String(idx);
-  var name = (info.header && info.header[idx]) ? info.header[idx] : '第' + (idx + 1) + '列';
-  var ex = colSample(info.rows, idx);
-  opt.textContent = name + '（第' + (idx + 1) + '列）' + (ex ? ' · 例 ' + ex : '');
+  opt.textContent = colLabel(side, idx);
   return opt;
 }
 
-/* 值比对列：必须两边都有这一列才有意义，所以取两表列数的较小值 */
-function rebuildChips(){
+function pairOptions(side, sel){
+  var info = state[side];
+  if (!info) return '';
+  var html = '';
+  for (var i = 0; i < info.width; i++){
+    html += '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + esc(colLabel(side, i)) + '</option>';
+  }
+  return html;
+}
+
+var AMOUNT_RE = /(金额|实收|应收|应付|交易额|付款金额|支付金额|货款|价格|单价|合计|小计|总额|余额|退款|amount|price|total|money|fee)/i;
+
+/* 列名相似度：最长公共子串长度，一方包含另一方再加分（实收 ↔ 实收金额 = 12，实收 ↔ 应收金额 = 1） */
+function nameSim(x, y){
+  var a = nfkc(String(x || '')).toLowerCase().replace(/\s+/g, '');
+  var b = nfkc(String(y || '')).toLowerCase().replace(/\s+/g, '');
+  if (!a || !b) return 0;
+  var best = 0, prev = [], cur, i, j;
+  for (j = 0; j <= b.length; j++) prev.push(0);
+  for (i = 1; i <= a.length; i++){
+    cur = [0];
+    for (j = 1; j <= b.length; j++){
+      var v = (a.charAt(i - 1) === b.charAt(j - 1)) ? prev[j - 1] + 1 : 0;
+      cur.push(v);
+      if (v > best) best = v;
+    }
+    prev = cur;
+  }
+  if (!best) return 0;
+  if (a.indexOf(b) >= 0 || b.indexOf(a) >= 0) best += 10;
+  return best;
+}
+
+/* 自动猜比对键：优先「单号 / 订单号 / 流水号」，其次「卡号 / 编号 / 序号 / id」 */
+function guessKeyIndex(side){
+  var info = state[side];
+  if (!info || !info.header || !info.width) return -1;
+  var t1 = -1, t2 = -1;
+  for (var i = 0; i < info.width; i++){
+    var h = nfkc(String(info.header[i] || '')).trim().toLowerCase().replace(/\s+/g, '');
+    if (!h) continue;
+    if (t1 < 0 && /(单号|订单编号|订单号|流水号|交易号|支付单号|业务单号|orderid|orderno|order_no|billno)/.test(h)) t1 = i;
+    if (t2 < 0 && /(卡号|会员号|编号|工号|^id$|^no\.?$|cardno|card_no|^seq$|序号)/.test(h)) t2 = i;
+  }
+  return t1 >= 0 ? t1 : t2;
+}
+
+function guessKeys(){
+  var a = guessKeyIndex('A'), b = guessKeyIndex('B');
+  if (a >= 0) state.keyIndexA = a;
+  if (b >= 0) state.keyIndexB = b;
+  if (a >= 0 && b >= 0) state.linkKey = (a === b);
+}
+
+/* 自动猜对照列：有标题时按同名匹配（优先数字列/金额类），无标题时按同位置对应 */
+function guessPairs(all){
   var A = state.A, B = state.B;
-  var width = Math.min(A ? A.width : 0, B ? B.width : 0);
-  var box = $('cmpChips');
-  box.innerHTML = '';
-  var count = 0;
+  if (!A || !B || !A.width || !B.width) return [];
+  var wa = A.width, wb = B.width, out = [], i;
+  var hasA = !!(A.header), hasB = !!(B.header);
 
-  for (var k = 0; k < width; k++){
-    if (k === state.keyIndexA || k === state.keyIndexB) continue;
-    count++;
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'chip' + (state.cmpIndexes.indexOf(k) >= 0 ? ' on' : '');
-    btn.dataset.idx = String(k);
-    var na = colNameOf('A', k), nb = colNameOf('B', k);
-    btn.textContent = na;
-    if (na !== nb) btn.title = '表A：' + na + '\n表B：' + nb;
-    box.appendChild(btn);
-  }
+  if (hasA && hasB){
+    var norm = function(s){ return nfkc(String(s || '')).trim().toLowerCase().replace(/\s+/g, ''); };
+    var bMap = {};
+    for (var j = 0; j < wb; j++){
+      var kb = norm(B.header[j]);
+      if (kb && !Object.prototype.hasOwnProperty.call(bMap, kb)) bMap[kb] = j;
+    }
+    var amt = [], num = [], oth = [], usedA = {}, usedB = {};
+    if (state.keyIndexA >= 0) usedA[state.keyIndexA] = 1;
+    if (state.keyIndexB >= 0) usedB[state.keyIndexB] = 1;
+    for (i = 0; i < wa; i++){
+      var ka = norm(A.header[i]);
+      if (!ka || usedA[i] || !Object.prototype.hasOwnProperty.call(bMap, ka)) continue;
+      var bj = bMap[ka];
+      if (usedB[bj]) continue;
+      usedA[i] = 1; usedB[bj] = 1;
+      var numeric = isNumCol('A', i) || isNumCol('B', bj);
+      var pp = { a: i, b: bj };
+      if (AMOUNT_RE.test(String(A.header[i] || '') + ' ' + String(B.header[bj] || '')) && numeric) amt.push(pp);
+      else if (numeric) num.push(pp);
+      else oth.push(pp);
+    }
+    /* 列名不一样但都是金额类数字列（如 表A「实收金额」↔ 表B「实收」）：按列名相似度挑最像的配成对 */
+    var leftA = [], leftB = [];
+    for (i = 0; i < wa; i++){
+      if (!usedA[i] && AMOUNT_RE.test(String(A.header[i] || '')) && isNumCol('A', i)) leftA.push(i);
+    }
+    for (var jj = 0; jj < wb; jj++){
+      if (!usedB[jj] && AMOUNT_RE.test(String(B.header[jj] || '')) && isNumCol('B', jj)) leftB.push(jj);
+    }
+    var cands = [];
+    for (i = 0; i < leftA.length; i++){
+      for (var kk = 0; kk < leftB.length; kk++){
+        var sc = nameSim(A.header[leftA[i]], B.header[leftB[kk]]);
+        if (sc > 0) cands.push({ a: leftA[i], b: leftB[kk], sc: sc });
+      }
+    }
+    cands.sort(function(p1, p2){ return p2.sc - p1.sc; });
+    var usedLA = {}, usedLB = {};
+    for (i = 0; i < cands.length; i++){
+      var cd = cands[i];
+      if (usedLA[cd.a] || usedLB[cd.b]) continue;
+      usedLA[cd.a] = 1; usedLB[cd.b] = 1;
+      amt.push({ a: cd.a, b: cd.b });
+    }
 
-  if (!count){
-    box.innerHTML = '<span class="hint">' +
-      (width ? '除比对键外没有其他共同列' : '只有一边有数据，粘贴另一边后即可比对数值') +
-      '</span>';
+    if (all) out = amt.concat(num, oth);
+    else {
+      /* 默认最多选 3 列：金额类优先，其次其他数字列（数量等），都没有才选前两个文本列 */
+      out = amt.slice(0, 3);
+      for (i = 0; i < num.length && out.length < 3; i++) out.push(num[i]);
+      if (!out.length) out = oth.slice(0, 2);
+    }
+  } else if (all){
+    var w = Math.min(wa, wb);
+    for (i = 0; i < w; i++){
+      if (i === state.keyIndexA || i === state.keyIndexB) continue;
+      out.push({ a: i, b: i });
+    }
+  } else {
+    var w2 = Math.min(wa, wb);
+    for (i = 0; i < w2 && out.length < 3; i++){
+      if (i === state.keyIndexA || i === state.keyIndexB) continue;
+      out.push({ a: i, b: i });
+    }
   }
+  return out;
+}
+
+function prunePairs(list){
+  var A = state.A, B = state.B;
+  var wa = A ? A.width : 0, wb = B ? B.width : 0;
+  var out = [];
+  for (var i = 0; i < list.length; i++){
+    var p = list[i];
+    if (!p) continue;
+    var a = p.a | 0, b = p.b | 0;
+    if (a < 0 || a >= wa || b < 0 || b >= wb) continue;
+    out.push({ a: a, b: b, sum: (typeof p.sum === 'boolean') ? p.sum : (isNumCol('A', a) || isNumCol('B', b)) });
+  }
+  return out;
+}
+
+function rebuildPairs(){
+  var box = $('pairList');
+  var A = state.A, B = state.B;
+  var wa = A ? A.width : 0, wb = B ? B.width : 0;
+  if (!wa || !wb){
+    box.innerHTML = '<span class="hint">' + ((wa || wb) ? '再把另一张表粘进来，这里会按列名自动配对可对比的列' : '粘贴两张表后，这里会按列名自动配对；也可以手动添加对照列') + '</span>';
+    return;
+  }
+  if (!state.pairs.length){
+    box.innerHTML = '<span class="hint">还没有要对比的值列 —— 点下面「＋ 添加对照列」手动选，或点「按列名自动匹配」</span>';
+    return;
+  }
+  var html = '';
+  for (var i = 0; i < state.pairs.length; i++){
+    var p = state.pairs[i];
+    html += '<div class="pair-row">' +
+      '<select data-pi="' + i + '" data-side="a" aria-label="表A的对照列">' + pairOptions('A', p.a) + '</select>' +
+      '<span class="kp-sep">↔</span>' +
+      '<select data-pi="' + i + '" data-side="b" aria-label="表B的对照列">' + pairOptions('B', p.b) + '</select>' +
+      '<button type="button" class="pair-del" data-del="' + i + '" title="移除这一列对照" aria-label="移除这一列对照">×</button>' +
+      '</div>';
+  }
+  box.innerHTML = html;
 }
 
 function rebuildColumnUI(){
@@ -769,8 +1059,8 @@ function rebuildColumnUI(){
   if (!wa && !wb){
     selA.innerHTML = '<option value="0">第 1 列</option>';
     selB.innerHTML = '<option value="0">第 1 列</option>';
-    $('cmpChips').innerHTML = '<span class="hint">粘贴数据后这里会列出可选的列</span>';
-    state.cmpIndexes = [];
+    state.pairs = [];
+    rebuildPairs();
     return;
   }
 
@@ -799,23 +1089,7 @@ function rebuildColumnUI(){
   selA.value = String(state.keyIndexA);
   selB.value = String(state.keyIndexB);
 
-  var keep = [];
-  for (var c = 0; c < state.cmpIndexes.length; c++){
-    var ci = state.cmpIndexes[c];
-    if (ci < wa && ci < wb && ci !== state.keyIndexA && ci !== state.keyIndexB) keep.push(ci);
-  }
-  state.cmpIndexes = keep;
-
-  if (!state.cmpTouched && !keep.length && A && A.header){
-    var guess = [];
-    for (var g = 0; g < Math.min(wa, wb); g++){
-      if (g === state.keyIndexA || g === state.keyIndexB) continue;
-      if (AMOUNT_RE.test(String(A.header[g] || ''))) guess.push(g);
-    }
-    state.cmpIndexes = guess.slice(0, 3);
-  }
-
-  rebuildChips();
+  rebuildPairs();
 }
 
 /* ============================================================
@@ -920,10 +1194,10 @@ function analyze(){
 
   var kiA = state.keyIndexA;
   var kiB = state.keyIndexB;
-  var cmp = [];
-  for (var c = 0; c < state.cmpIndexes.length; c++){
-    var ci = state.cmpIndexes[c];
-    if (ci < A.width && ci < B.width) cmp.push(ci);
+  var pairs = [];
+  for (var c = 0; c < state.pairs.length; c++){
+    var pc = state.pairs[c];
+    if (pc.a >= 0 && pc.a < A.width && pc.b >= 0 && pc.b < B.width) pairs.push(pc);
   }
 
   var idxA = buildIndex(A.rows, kiA);
@@ -943,7 +1217,7 @@ function analyze(){
   var timeLike = tAll > 0 && tHit / tAll >= 0.6;
 
   /* ① 精确匹配 */
-  var pairs = [];
+  var pairsHit = [];
   var pendingA = [];
   var pendingB = [];
 
@@ -953,7 +1227,7 @@ function analyze(){
       for (var t = 0; t < aIdxs.length; t++) pendingA.push(aIdxs[t]);
       return;
     }
-    pairs.push({
+    pairsHit.push({
       ai: aIdxs[0], bi: bIdxs[0], delta: 0,
       dup: aIdxs.length > 1 || bIdxs.length > 1
     });
@@ -977,7 +1251,7 @@ function analyze(){
       for (var f = 0; f < fp.length; f++){
         usedA[fp[f].a] = 1;
         usedB[fp[f].b] = 1;
-        pairs.push({ ai: fp[f].a, bi: fp[f].b, delta: fp[f].d, dup: false });
+        pairsHit.push({ ai: fp[f].a, bi: fp[f].b, delta: fp[f].d, dup: false });
       }
       fuzzyAdded = fp.length;
       pendingA = pendingA.filter(function(i){ return !usedA[i]; });
@@ -989,12 +1263,13 @@ function analyze(){
   var items = [];
   var m, d2;
 
-  pairs.sort(function(x, y){ return x.ai - y.ai; });
-  for (m = 0; m < pairs.length; m++){
-    var pr = pairs[m];
+  pairsHit.sort(function(x, y){ return x.ai - y.ai; });
+  for (m = 0; m < pairsHit.length; m++){
+    var pr = pairsHit[m];
     var diffs = [];
-    for (d2 = 0; d2 < cmp.length; d2++){
-      if (!valuesEqual(A.rows[pr.ai][cmp[d2]], B.rows[pr.bi][cmp[d2]], state.ignoreCase)) diffs.push(cmp[d2]);
+    for (d2 = 0; d2 < pairs.length; d2++){
+      var pp = pairs[d2];
+      if (!valuesEqual(A.rows[pr.ai][pp.a], B.rows[pr.bi][pp.b], state.ignoreCase)) diffs.push(d2);
     }
     var type = pr.delta > 0 ? 'fuzzy' : (diffs.length ? 'diff' : 'same');
     items.push({
@@ -1023,6 +1298,11 @@ function analyze(){
     });
   }
 
+  /* 差异排前面：值不同 → 只在表A → 只在表B → 近似 → 一致 */
+  items.sort(function(x, y){
+    return (RANK[x.type] - RANK[y.type]) || (x.ai - y.ai) || (x.bi - y.bi);
+  });
+
   var counts = { onlyA: 0, onlyB: 0, diff: 0, same: 0, fuzzy: 0 };
   for (m = 0; m < items.length; m++){
     items[m]._i = m;
@@ -1034,7 +1314,7 @@ function analyze(){
   idxB.forEach(function(v){ validB += v.length; });
 
   state.result = {
-    items: items, counts: counts, cmp: cmp,
+    items: items, counts: counts, pairs: pairs,
     dupA: dupA, dupB: dupB, timeLike: timeLike,
     fuzzyAdded: fuzzyAdded,
     skipped: (A.rows.length - validA) + (B.rows.length - validB)
@@ -1062,11 +1342,55 @@ function displayKey(row, ki){
 }
 
 /* ============================================================
+   求和计算
+   ============================================================ */
+/* 返回 { onlyA:{n,a,b}, ... }：n 条数，a=表A侧数值之和，b=表B侧数值之和 */
+function catSums(pair, rows){
+  var out = { onlyA: { n: 0, a: 0, b: 0 }, onlyB: { n: 0, a: 0, b: 0 }, diff: { n: 0, a: 0, b: 0 }, fuzzy: { n: 0, a: 0, b: 0 }, same: { n: 0, a: 0, b: 0 } };
+  if (!pair || !rows) return out;
+  for (var i = 0; i < rows.length; i++){
+    var it = rows[i];
+    var c = out[it.type];
+    if (!c) continue;
+    c.n++;
+    if (it.ai >= 0){
+      var x = parseNumber(cellValue('A', it.ai, pair.a));
+      if (x !== null) c.a += x;
+    }
+    if (it.bi >= 0){
+      var y = parseNumber(cellValue('B', it.bi, pair.b));
+      if (y !== null) c.b += y;
+    }
+  }
+  return out;
+}
+
+function pairDec(pair){
+  return (numInfo('A', pair.a).dec || numInfo('B', pair.b).dec) ? 2 : 0;
+}
+
+/* 统计卡片上显示合计用的主对照列：第一个被选中且是数字列的对照列 */
+function primarySumPair(){
+  var r = state.result;
+  if (!r || !r.pairs) return null;
+  for (var i = 0; i < r.pairs.length; i++){
+    var p = r.pairs[i];
+    if (p.sum && (isNumCol('A', p.a) || isNumCol('B', p.b))) return p;
+  }
+  return null;
+}
+
+/* ============================================================
    渲染
    ============================================================ */
 function renderStats(){
   var r = state.result;
   var counts = r ? r.counts : { onlyA: 0, onlyB: 0, diff: 0, same: 0, fuzzy: 0 };
+  var primary = primarySumPair();
+  var sums = primary ? catSums(primary, r.items) : null;
+  var pdec = primary ? pairDec(primary) : 0;
+  var pname = primary ? pairName(primary) : '';
+
   var defs = [
     { k: 'onlyA', label: '只在表 A', cls: 'red' },
     { k: 'onlyB', label: '只在表 B', cls: 'blue' },
@@ -1077,9 +1401,20 @@ function renderStats(){
   var html = '';
   for (var i = 0; i < defs.length; i++){
     var d = defs[i];
-    html += '<div class="stat ' + d.cls + (state.filter === d.k ? ' on' : '') + '" data-filter="' + d.k + '" role="button" tabindex="0">' +
+    var sub = '', subCls = 'stat-s';
+    if (sums && sums[d.k] && sums[d.k].n > 0){
+      if (d.k === 'onlyA') sub = esc(pname) + ' ' + fmtNum(sums.onlyA.a, pdec);
+      else if (d.k === 'onlyB') sub = esc(pname) + ' ' + fmtNum(sums.onlyB.b, pdec);
+      else if (d.k === 'diff' || d.k === 'fuzzy'){
+        var df = sums[d.k].b - sums[d.k].a;
+        sub = '差额 ' + (df > 0 ? '+' : '') + fmtNum(df, pdec);
+        if (Math.abs(df) >= 0.005) subCls += ' bad'; else subCls += ' ok';
+      } else if (d.k === 'same') sub = esc(pname) + ' ' + fmtNum(sums.same.a, pdec);
+    }
+    html += '<div class="stat ' + d.cls + (state.filter === d.k ? ' on' : '') + '" data-filter="' + d.k + '" role="button" tabindex="0" title="点击只看这一类">' +
               '<div class="stat-v">' + counts[d.k] + '</div>' +
               '<div class="stat-k">' + d.label + '</div>' +
+              '<div class="' + subCls + '" title="' + esc(sub) + '">' + sub + '</div>' +
             '</div>';
   }
   $('stats').innerHTML = html;
@@ -1118,7 +1453,7 @@ function renderWarnings(){
     out.push({ cls: 'warn', text: '有 <b>' + r.skipped + '</b> 行的比对键为空，已跳过（无法参与比对）。' });
   }
   if (state.A && state.B && state.A.width !== state.B.width){
-    out.push({ cls: 'warn', text: '两张表的列数不同（表A ' + state.A.width + ' 列 / 表B ' + state.B.width + ' 列），超出部分的列不参与比对。' });
+    out.push({ cls: 'warn', text: '两张表的列数不同（表A ' + state.A.width + ' 列 / 表B ' + state.B.width + ' 列）。列位置不同没关系：对照列可以左右各选各的。' });
   }
 
   if (!out.length){ box.innerHTML = ''; return; }
@@ -1139,13 +1474,14 @@ function renderTable(){
   var r = state.result;
   var hasData = state.A && state.A.rows.length && state.B && state.B.rows.length;
 
+  renderSum();
   renderTabs();
 
   if (!r || !hasData){
     wrap.innerHTML = '<div class="empty">' +
       '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#C3CEE3" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
       '<rect x="3" y="4" width="7.2" height="16" rx="1.6"/><rect x="13.8" y="4" width="7.2" height="16" rx="1.6"/></svg>' +
-      '把两张表分别粘贴到上面的输入框<br>结果会实时出现在这里，不需要点任何按钮</div>';
+      '<b>①</b> 左边粘表 A　<b>②</b> 右边粘表 B　<b>③</b> 结果和汇总自动出现在这里<br>不需要点任何按钮</div>';
     return;
   }
 
@@ -1164,17 +1500,17 @@ function renderTable(){
 
   var LIMIT = 3000;
   var shown = rows.slice(0, LIMIT);
-  var cmp = r.cmp;
+  var pairs = r.pairs;
   var keyName = keyColumnLabel();
 
   var html = '<table><thead><tr>' +
     '<th style="width:92px">类型</th>' +
     '<th style="width:1%">' + esc(keyName) + '</th>';
 
-  for (var c = 0; c < cmp.length; c++) html += '<th style="width:1%">' + esc(colName(cmp[c])) + '</th>';
+  for (var c = 0; c < pairs.length; c++) html += '<th style="width:1%">' + esc(pairName(pairs[c])) + '</th>';
   html += '<th style="width:62px">A 行</th><th style="width:62px">B 行</th><th></th></tr></thead><tbody>';
 
-  var colCount = cmp.length + 5;
+  var colCount = pairs.length + 5;
   for (var t = 0; t < shown.length; t++){
     var it = shown[t];
     var tagText = it.type === 'fuzzy' ? ('近似 ' + it.delta + 's') : TAGS[it.type];
@@ -1189,11 +1525,11 @@ function renderTable(){
       html += '<td class="key">' + esc(it.key) + '</td>';
     }
 
-    for (var m = 0; m < cmp.length; m++){
-      var ci = cmp[m];
-      var av = it.ai >= 0 ? cellValue('A', it.ai, ci) : '';
-      var bv = it.bi >= 0 ? cellValue('B', it.bi, ci) : '';
-      if ((it.type === 'diff' || it.type === 'fuzzy') && it.diffs.indexOf(ci) >= 0){
+    for (var m = 0; m < pairs.length; m++){
+      var pp = pairs[m];
+      var av = it.ai >= 0 ? cellValue('A', it.ai, pp.a) : '';
+      var bv = it.bi >= 0 ? cellValue('B', it.bi, pp.b) : '';
+      if ((it.type === 'diff' || it.type === 'fuzzy') && it.diffs.indexOf(m) >= 0){
         html += '<td><span class="was">' + markDiff(av, bv) + '</span><span class="arw">→</span><span class="now">' + markDiff(bv, av) + '</span></td>';
       } else if (it.type === 'onlyA'){
         html += '<td class="cellv">' + esc(av) + '</td>';
@@ -1220,9 +1556,200 @@ function renderTable(){
   wrap.innerHTML = html;
 }
 
-function colNameOf(side, idx){
+/* ---------- 汇总求和面板 ---------- */
+function renderSum(){
+  var card = $('sumCard');
+  var r = state.result;
+  if (!r || !r.items.length){ card.hidden = true; card.innerHTML = ''; return; }
+
+  var rows = currentRows();
+  var pairs = r.pairs || [];
+  var numIdxs = [];
+  for (var i = 0; i < pairs.length; i++){
+    if (isNumCol('A', pairs[i].a) || isNumCol('B', pairs[i].b)) numIdxs.push(i);
+  }
+
+  var scope = '当前列表 ' + rows.length + ' 条';
+  if (state.filter !== 'all' || state.query.trim()) scope += '（已筛选，点左侧「全部」恢复）';
+
+  var html = '<div class="sum-hd"><span class="sum-title">汇总求和</span><span class="sum-scope">' + esc(scope) + ' · 点数字可复制</span>';
+  if (numIdxs.length && rows.length) html += '<button type="button" class="mini" data-act="copysum" title="把当前列表各分类的合计、差额复制成表格（可直接粘进 Excel）">复制汇总表</button>';
+  html += '</div>';
+
+  if (!rows.length){
+    html += '<div class="sum-empty">当前筛选 / 搜索下没有记录，取消筛选后这里会显示分类合计。</div>';
+    card.hidden = false;
+    card.innerHTML = html;
+    return;
+  }
+
+  if (!numIdxs.length){
+    html += '<div class="sum-empty">' + (pairs.length
+      ? '所选对照列里没有可求和的数字列。把金额等数字列选进上面的「要比对哪些列的值」，这里就会按分类求和。'
+      : '还没有设置对照列。在上面添加金额等列（或点「按列名自动匹配」），这里会按分类算出合计与差额。') + '</div>';
+    card.hidden = false;
+    card.innerHTML = html;
+    return;
+  }
+
+  html += '<div class="sum-chips"><span class="sum-lbl">求和的列：</span>';
+  for (i = 0; i < numIdxs.length; i++){
+    var pi = numIdxs[i];
+    var p = pairs[pi];
+    html += '<button type="button" class="sum-chip' + (p.sum ? ' on' : '') + '" data-act="sumchip" data-pi="' + pi + '" aria-pressed="' + (!!p.sum) + '"><span class="sig">Σ</span>' + esc(pairName(p)) + '</button>';
+  }
+  html += '<span class="sum-note">点列名选中 / 取消，可多选</span></div>';
+
+  var blocks = '';
+  for (i = 0; i < numIdxs.length; i++){
+    var pidx = numIdxs[i];
+    if (!pairs[pidx].sum) continue;
+    blocks += sumBlock(pairs[pidx], pidx, rows);
+  }
+  if (!blocks) blocks = '<div class="sum-empty">点上面的列名选中要求和的列（比如「金额」），马上算出各分类合计。</div>';
+  html += blocks;
+
+  card.hidden = false;
+  card.innerHTML = html;
+}
+
+function sumBlock(pair, pairIdx, rows){
+  var A = state.A, B = state.B;
+  var dec = pairDec(pair);
+  var acc = { onlyA: { n: 0, a: 0, b: 0, sk: 0 }, onlyB: { n: 0, a: 0, b: 0, sk: 0 }, diff: { n: 0, a: 0, b: 0, sk: 0 }, fuzzy: { n: 0, a: 0, b: 0, sk: 0 }, same: { n: 0, a: 0, b: 0, sk: 0 } };
+  for (var i = 0; i < rows.length; i++){
+    var it = rows[i];
+    var c = acc[it.type];
+    if (!c) continue;
+    c.n++;
+    if (it.ai >= 0){
+      var rawA = A.rows[it.ai][pair.a];
+      var x = parseNumber(rawA);
+      if (x !== null) c.a += x;
+      else if (rawA !== undefined && String(rawA).trim() !== '') c.sk++;
+    }
+    if (it.bi >= 0){
+      var rawB = B.rows[it.bi][pair.b];
+      var y = parseNumber(rawB);
+      if (y !== null) c.b += y;
+      else if (rawB !== undefined && String(rawB).trim() !== '') c.sk++;
+    }
+  }
+  var cats = ['onlyA', 'onlyB', 'diff', 'fuzzy', 'same'];
+  var all = { n: rows.length, a: 0, b: 0, sk: 0 };
+  for (i = 0; i < cats.length; i++){ all.a += acc[cats[i]].a; all.b += acc[cats[i]].b; all.sk += acc[cats[i]].sk; }
+
+  var body = '';
+  body += sumRow('全部', 'all', all.n, all.a, all.b, all.b - all.a, dec, 'tot');
+  for (i = 0; i < SUM_CATS.length; i++){
+    var sc = SUM_CATS[i];
+    if (sc.k === 'all') continue;
+    var v = acc[sc.k];
+    body += sumRow(sc.label, sc.k, v.n, v.a, v.b, v.b - v.a, dec, '');
+  }
+
+  var html = '<div class="sum-block">' +
+    '<div class="sum-bhd"><span class="sum-bname">' + esc(pairName(pair)) + ' · 分类汇总</span>' +
+      (all.sk ? '<span class="sum-skip">已忽略 ' + all.sk + ' 个非数字单元格</span>' : '') +
+      (rows.length ? '<button type="button" class="mini" data-act="fx" data-pi="' + pairIdx + '" title="复制可直接粘进 Excel 的 SUMIF 公式表：先把「复制清单」粘贴到 A1，再粘贴公式表">复制公式（Excel）</button>' : '') +
+    '</div>' +
+    '<table class="sumtab"><thead><tr><th>差异分类</th><th>条数</th><th>表A 合计</th><th>表B 合计</th><th>差额（表B−表A）</th></tr></thead><tbody>' +
+    body +
+    '</tbody></table>';
+
+  if (rows.length){
+    var fx = fxFormulas(pairIdx, rows);
+    html += '<details class="sum-fx"><summary>查看 Excel 公式写法</summary>';
+    html += '<code>表A合计（全部）　' + esc(fx[0].fA) + '\n表B合计（全部）　' + esc(fx[0].fB) + '\n只在表A　' + esc(fx[1].fA) + '\n只在表B　' + esc(fx[2].fB) + '\n差额（值不同）　' + esc(fx[3].fD) + '</code>';
+    html += '<div class="fxnote">公式按「复制清单」粘贴到 Excel 的 A1 单元格（第 1 行是表头）来写的：A 列是差异类型，对照列依次排在后面。点右上角「复制公式（Excel）」可以得到整套分类公式表。</div>';
+    html += '</details>';
+  }
+  html += '</div>';
+  return html;
+}
+
+function sumRow(label, key, n, a, b, d, dec, cls){
+  function cellBtn(v){
+    return '<button type="button" class="sumval' + (v < 0 ? ' neg' : '') + (Math.abs(v) < 0.005 ? ' zero' : '') + '" data-act="copyval" data-v="' + rawNum(v) + '" data-d="' + dec + '" title="点击复制这个数">' + fmtNum(v, dec) + '</button>';
+  }
+  return '<tr class="' + cls + '"><td>' + label + '</td><td class="cnt">' + n + '</td><td>' + cellBtn(a) + '</td><td>' + cellBtn(b) + '</td><td>' + cellBtn(d) + '</td></tr>';
+}
+
+/* 生成某对照列的 Excel 公式：假设清单（含表头）粘在 A1，数据从第 2 行到第 N+1 行
+   列布局：A=差异类型 B=比对键，然后 P 列「表A值」、P 列「表B值」 */
+function fxFormulas(pairIdx, rows){
+  var r = state.result;
+  var P = r.pairs.length;
+  var n = rows.length;
+  var R = n + 1;
+  var colA = colLetter(3 + pairIdx);
+  var colB = colLetter(3 + P + pairIdx);
+  var rngA = '$' + colA + '$2:$' + colA + '$' + R;
+  var rngB = '$' + colB + '$2:$' + colB + '$' + R;
+  var rngK = '$A$2:$A$' + R;
+
+  var cnt = { onlyA: 0, onlyB: 0, diff: 0, fuzzy: 0, same: 0 };
+  for (var i = 0; i < rows.length; i++){ if (cnt[rows[i].type] !== undefined) cnt[rows[i].type]++; }
+
+  var out = [];
+  out.push({ k: 'all', label: '全部', n: n,
+    fA: '=SUM(' + rngA + ')', fB: '=SUM(' + rngB + ')',
+    fD: '=SUM(' + rngB + ')-SUM(' + rngA + ')' });
+
+  for (var c = 1; c < SUM_CATS.length; c++){
+    var sc = SUM_CATS[c];
+    var crit = '"' + sc.crit + '"';
+    var sa = 'SUMIF(' + rngK + ',' + crit + ',' + rngA + ')';
+    var sb = 'SUMIF(' + rngK + ',' + crit + ',' + rngB + ')';
+    out.push({ k: sc.k, label: sc.label, n: cnt[sc.k], fA: '=' + sa, fB: '=' + sb, fD: '=' + sb + '-' + sa });
+  }
+  return out;
+}
+
+function buildFormulaTSV(pairIdx){
+  var rows = currentRows();
+  var fx = fxFormulas(pairIdx, rows);
+  var lines = ['差异分类\t条数\t表A合计\t表B合计\t差额(表B−表A)'];
+  for (var i = 0; i < fx.length; i++){
+    lines.push([fx[i].label, fx[i].n, fx[i].fA, fx[i].fB, fx[i].fD].join('\t'));
+  }
+  return lines.join('\r\n');
+}
+
+function buildSumTSV(){
+  var r = state.result;
+  if (!r || !r.items.length) return '';
+  var rows = currentRows();
+  if (!rows.length) return '';
+  var out = [];
+  for (var i = 0; i < r.pairs.length; i++){
+    var p = r.pairs[i];
+    if (!p.sum || !(isNumCol('A', p.a) || isNumCol('B', p.b))) continue;
+    var dec = pairDec(p);
+    var acc = catSums(p, rows);
+    var lines = [pairName(p), '差异分类\t条数\t表A合计\t表B合计\t差额(表B−表A)'];
+    function row(label, n, a, b){
+      return [label, n, rawNum(a), rawNum(b), rawNum(b - a)].join('\t');
+    }
+    var allA = 0, allB = 0;
+    ['onlyA', 'onlyB', 'diff', 'fuzzy', 'same'].forEach(function(k){ allA += acc[k].a; allB += acc[k].b; });
+    lines.push(row('全部', rows.length, allA, allB));
+    SUM_CATS.slice(1).forEach(function(sc){
+      var v = acc[sc.k];
+      lines.push(row(sc.label, v.n, v.a, v.b));
+    });
+    out.push(lines.join('\r\n'));
+  }
+  return out.join('\r\n\r\n');
+}
+
+function colName(side, idx){
   var info = state[side];
-  if (info && info.header && info.header[idx]) return info.header[idx];
+  var a = info && info.header && info.header[idx] ? info.header[idx] : '';
+  var o = state[side === 'A' ? 'B' : 'A'];
+  var b = o && o.header && o.header[idx] ? o.header[idx] : '';
+  if (a) return a + (b && b !== a ? ' / ' + b : '');
+  if (b) return b;
   return '第' + (idx + 1) + '列';
 }
 
@@ -1299,8 +1826,23 @@ function renderTabs(){
 }
 
 /* ============================================================
-   导出
+   筛选 / 搜索
    ============================================================ */
+function itemSearch(it){
+  if (it._q !== undefined) return it._q;
+  var r = state.result;
+  var s = [String(it.key)];
+  if (r && r.pairs){
+    for (var i = 0; i < r.pairs.length; i++){
+      var p = r.pairs[i];
+      if (it.ai >= 0) s.push(String(cellValue('A', it.ai, p.a)));
+      if (it.bi >= 0) s.push(String(cellValue('B', it.bi, p.b)));
+    }
+  }
+  it._q = s.join('\u0001').toLowerCase();
+  return it._q;
+}
+
 function currentRows(){
   var r = state.result;
   if (!r) return [];
@@ -1310,21 +1852,24 @@ function currentRows(){
   for (var i = 0; i < r.items.length; i++){
     var it = r.items[i];
     if (state.filter !== 'all' && it.type !== state.filter) continue;
-    if (q && String(it.key).toLowerCase().indexOf(q) < 0) continue;
+    if (q && itemSearch(it).indexOf(q) < 0) continue;
     out.push(it);
   }
   return out;
 }
 
+/* ============================================================
+   导出
+   ============================================================ */
 function buildMatrix(){
   var r = state.result;
   if (!r) return [];
-  var cmp = r.cmp;
+  var pairs = r.pairs;
   var keyName = keyColumnLabel();
 
   var head = ['差异类型', keyName];
-  for (var i = 0; i < cmp.length; i++) head.push(colName(cmp[i]) + '（表A）');
-  for (var j = 0; j < cmp.length; j++) head.push(colName(cmp[j]) + '（表B）');
+  for (var i = 0; i < pairs.length; i++) head.push(colNameOf('A', pairs[i].a) + '（表A）');
+  for (var j = 0; j < pairs.length; j++) head.push(colNameOf('B', pairs[j].b) + '（表B）');
   head.push('表A行号', '表B行号');
 
   var rows = currentRows();
@@ -1338,8 +1883,8 @@ function buildMatrix(){
       keyCell = it.key + ' -> ' + displayKey(state.B.rows[it.bi], state.keyIndexB);
     }
     var line = [typeText, keyCell];
-    for (var a = 0; a < cmp.length; a++) line.push(it.ai >= 0 ? cellValue('A', it.ai, cmp[a]) : '');
-    for (var b = 0; b < cmp.length; b++) line.push(it.bi >= 0 ? cellValue('B', it.bi, cmp[b]) : '');
+    for (var a = 0; a < pairs.length; a++) line.push(it.ai >= 0 ? cellValue('A', it.ai, pairs[a].a) : '');
+    for (var b = 0; b < pairs.length; b++) line.push(it.bi >= 0 ? cellValue('B', it.bi, pairs[b].b) : '');
     line.push(it.ai >= 0 ? state.A.lineNos[it.ai] : '');
     line.push(it.bi >= 0 ? state.B.lineNos[it.bi] : '');
     out.push(line);
@@ -1351,7 +1896,11 @@ function buildTSV(){
   var m = buildMatrix();
   if (!m.length) return '';
   var lines = [];
-  for (var i = 0; i < m.length; i++) lines.push(m[i].join('\t'));
+  for (var i = 0; i < m.length; i++){
+    lines.push(m[i].map(function(v){
+      return String(v === null || v === undefined ? '' : v).replace(/[\t\r\n]+/g, ' ');
+    }).join('\t'));
+  }
   return lines.join('\n');
 }
 
@@ -1410,7 +1959,7 @@ function toast(msg, bad){
   el.textContent = msg;
   el.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(8px);' +
     'background:' + (bad ? '#B42318' : '#161D2E') + ';color:#fff;font-size:13px;padding:9px 18px;' +
-    'border-radius:8px;z-index:99;opacity:0;transition:opacity .18s,transform .18s;box-shadow:0 8px 24px rgba(16,24,40,.18)';
+    'border-radius:8px;z-index:99;opacity:0;transition:opacity .18s,transform .18s;box-shadow:0 8px 24px rgba(16,24,40,.18);max-width:calc(100vw - 32px);text-align:center';
   document.body.appendChild(el);
   requestAnimationFrame(function(){
     el.style.opacity = '1';
@@ -1420,12 +1969,14 @@ function toast(msg, bad){
     el.style.opacity = '0';
     el.style.transform = 'translateX(-50%) translateY(8px)';
     setTimeout(function(){ el.remove(); }, 220);
-  }, 1900);
+  }, 2100);
 }
 
 /* ============================================================
    主流程
    ============================================================ */
+var booting = true;
+
 function updateMeta(){
   ['A', 'B'].forEach(function(side){
     var info = state[side];
@@ -1445,7 +1996,17 @@ function updateMeta(){
   });
 }
 
+function autoJump(){
+  var target = $('stats');
+  if (!target || !target.scrollIntoView) return;
+  var rect = target.getBoundingClientRect();
+  if (rect.top < window.innerHeight * 0.55) return;
+  try { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  catch(e){ target.scrollIntoView(); }
+}
+
 function recompute(){
+  var prevHad = !!(state.A && state.B && state.A.rows.length && state.B.rows.length);
   state.A = readSide('A');
   state.B = readSide('B');
   updateMeta();
@@ -1457,17 +2018,78 @@ function recompute(){
   ].join('\u0002');
 
   if (sig !== state.colSig){
+    var hadSig = !!state.colSig;
     state.colSig = sig;
+    if (state.restoredPairs){
+      state.restoredPairs = false;
+      state.pairs = prunePairs(state.pairs);
+    } else {
+      guessKeys();
+      state.pairs = prunePairs(guessPairs(false));
+    }
     rebuildColumnUI();
+  } else {
+    state.pairs = prunePairs(state.pairs);
   }
 
   analyze();
+
+  var hadNow = !!(state.A && state.B && state.A.rows.length && state.B.rows.length);
+  if (!booting && !prevHad && hadNow && state.result && state.result.items.length){
+    autoJump();
+    if (state.result.counts.diff + state.result.counts.onlyA + state.result.counts.onlyB + state.result.counts.fuzzy > 0){
+      toast('比对完成：只A ' + state.result.counts.onlyA + ' · 只B ' + state.result.counts.onlyB + ' · 值不同 ' + state.result.counts.diff);
+    } else {
+      toast('比对完成：全部一致，共 ' + state.result.counts.same + ' 条');
+    }
+  }
 }
 
 var timer = null;
 function schedule(){
   clearTimeout(timer);
   timer = setTimeout(recompute, 200);
+}
+
+function syncCollapseUI(){
+  $('panes').classList.toggle('collapsed', state.collapsed);
+  $('btnCollapse').textContent = state.collapsed ? '展开输入区 ▼' : '收起输入区 ▲';
+}
+
+function swapSides(){
+  if (!$('inputA').value && !$('inputB').value){ toast('两张表都是空的', true); return; }
+  var ta = $('inputA').value;
+  $('inputA').value = $('inputB').value;
+  $('inputB').value = ta;
+  var k = state.keyIndexA; state.keyIndexA = state.keyIndexB; state.keyIndexB = k;
+  for (var i = 0; i < state.pairs.length; i++){ var p = state.pairs[i]; var t = p.a; p.a = p.b; p.b = t; }
+  $('hdrA').dataset.touched = '';
+  $('hdrB').dataset.touched = '';
+  state.restoredPairs = state.pairs.length > 0;
+  state.colSig = '';
+  state.filter = 'all';
+  recompute();
+  toast('已交换表 A 与表 B');
+  scheduleSaveDraft();
+}
+
+function clearAll(){
+  $('inputA').value = '';
+  $('inputB').value = '';
+  ['A', 'B'].forEach(function(s){ $('hdr' + s).dataset.touched = ''; });
+  state.pairs = [];
+  state.restoredPairs = false;
+  state.colSig = '';
+  state.filter = 'all';
+  state.query = '';
+  state.expanded = -1;
+  state.keyIndexA = 0;
+  state.keyIndexB = 0;
+  state.linkKey = true;
+  $('qInput').value = '';
+  recompute();
+  try { localStorage.removeItem(DRAFT_KEY); } catch(e){}
+  toast('已清空');
 }
 
 /* ============================================================
@@ -1488,13 +2110,13 @@ function bind(){
     var v = parseInt(this.value, 10);
     state.keyIndexA = isNaN(v) ? 0 : v;
     if (state.linkKey){
-      state.keyIndexB = state.keyIndexA;
-      $('keySelB').value = String(state.keyIndexB);
+      if (state.B && state.keyIndexA < state.B.width){
+        state.keyIndexB = state.keyIndexA;
+        $('keySelB').value = String(state.keyIndexB);
+      } else {
+        state.linkKey = false;
+      }
     }
-    state.cmpIndexes = state.cmpIndexes.filter(function(i){
-      return i !== state.keyIndexA && i !== state.keyIndexB;
-    });
-    rebuildChips();
     analyze();
   });
 
@@ -1502,10 +2124,6 @@ function bind(){
     var v = parseInt(this.value, 10);
     state.keyIndexB = isNaN(v) ? 0 : v;
     state.linkKey = (state.keyIndexB === state.keyIndexA);
-    state.cmpIndexes = state.cmpIndexes.filter(function(i){
-      return i !== state.keyIndexA && i !== state.keyIndexB;
-    });
-    rebuildChips();
     analyze();
   });
 
@@ -1535,29 +2153,114 @@ function bind(){
     scheduleSaveDraft();
   });
 
-  $('cmpChips').addEventListener('click', function(e){
-    var btn = e.target.closest('.chip');
-    if (!btn) return;
-    var idx = parseInt(btn.dataset.idx, 10);
-    if (isNaN(idx)) return;
-    state.cmpTouched = true;
-    var pos = state.cmpIndexes.indexOf(idx);
-    if (pos >= 0) state.cmpIndexes.splice(pos, 1);
-    else state.cmpIndexes.push(idx);
-    state.cmpIndexes.sort(function(a, b){ return a - b; });
-    btn.classList.toggle('on');
+  /* 对照列：改下拉 / 删除 */
+  $('pairList').addEventListener('change', function(e){
+    var sel = e.target.closest('select[data-pi]');
+    if (!sel) return;
+    var pi = parseInt(sel.dataset.pi, 10);
+    var p = state.pairs[pi];
+    if (!p) return;
+    var v = parseInt(sel.value, 10);
+    if (isNaN(v)) v = 0;
+    if (sel.dataset.side === 'a') p.a = v; else p.b = v;
+    p.sum = isNumCol('A', p.a) || isNumCol('B', p.b);
     analyze();
+    rebuildPairs();
+  });
+  $('pairList').addEventListener('click', function(e){
+    var del = e.target.closest('.pair-del');
+    if (!del) return;
+    var pi = parseInt(del.dataset.del, 10);
+    if (isNaN(pi)) return;
+    state.pairs.splice(pi, 1);
+    rebuildPairs();
+    analyze();
+  });
+
+  $('btnAddPair').addEventListener('click', function(){
+    if (!state.A || !state.B || !state.A.width || !state.B.width){ toast('先把两张表粘进来', true); return; }
+    var usedA = {}, usedB = {};
+    state.pairs.forEach(function(p){ usedA[p.a] = 1; usedB[p.b] = 1; });
+    var a = -1, b = -1, i;
+    for (i = 0; i < state.A.width; i++){ if (!usedA[i] && i !== state.keyIndexA){ a = i; break; } }
+    if (a < 0) for (i = 0; i < state.A.width; i++){ if (!usedA[i]){ a = i; break; } }
+    if (a < 0) a = 0;
+    for (i = 0; i < state.B.width; i++){ if (!usedB[i] && i !== state.keyIndexB){ b = i; break; } }
+    if (b < 0) for (i = 0; i < state.B.width; i++){ if (!usedB[i]){ b = i; break; } }
+    if (b < 0) b = 0;
+    state.pairs.push({ a: a, b: b, sum: isNumCol('A', a) || isNumCol('B', b) });
+    rebuildPairs();
+    analyze();
+    var box = $('pairList');
+    if (box.lastElementChild && box.lastElementChild.scrollIntoView){
+      try { box.lastElementChild.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch(e){}
+    }
+  });
+
+  $('btnAutoPair').addEventListener('click', function(){
+    if (!state.A || !state.B || !state.A.width || !state.B.width){ toast('先把两张表粘进来', true); return; }
+    var g = prunePairs(guessPairs(true));
+    if (!g.length){ toast('没有找到同名的列，请用「＋ 添加对照列」手动选', true); return; }
+    state.pairs = g;
+    rebuildPairs();
+    analyze();
+    toast('已按列名匹配 ' + g.length + ' 列');
+  });
+
+  $('btnClearPairs').addEventListener('click', function(){
+    state.pairs = [];
+    rebuildPairs();
+    analyze();
+  });
+
+  /* 汇总求和面板 */
+  $('sumCard').addEventListener('click', function(e){
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    var act = el.dataset.act;
+    if (act === 'sumchip'){
+      var pi = parseInt(el.dataset.pi, 10);
+      var p = state.result && state.result.pairs[pi];
+      if (!p) return;
+      p.sum = !p.sum;
+      renderStats();
+      renderSum();
+    } else if (act === 'copyval'){
+      var v = el.dataset.v;
+      var d = parseInt(el.dataset.d, 10) || 0;
+      copyText(v).then(function(ok){
+        if (ok) toast('已复制 ' + fmtNum(Number(v), d));
+        else toast('复制失败，请手动选中复制', true);
+      });
+    } else if (act === 'copysum'){
+      var tsv = buildSumTSV();
+      if (!tsv){ toast('没有可复制的汇总', true); return; }
+      copyText(tsv).then(function(ok){
+        if (ok) toast('已复制汇总表，可直接粘进 Excel');
+        else toast('复制失败', true);
+      });
+    } else if (act === 'fx'){
+      var idx = parseInt(el.dataset.pi, 10);
+      if (isNaN(idx)) return;
+      var fx = buildFormulaTSV(idx);
+      copyText(fx).then(function(ok){
+        if (ok) toast('已复制公式表：先把「复制清单」粘到 A1，再粘这份公式');
+        else toast('复制失败', true);
+      });
+    }
   });
 
   $('delimSel').addEventListener('change', function(){
     var v = this.value;
     state.delim = (v === 'tab') ? '\t' : v;
     recompute();
+    scheduleSaveDraft();
   });
 
   $('ignoreCase').addEventListener('change', function(){
     state.ignoreCase = this.checked;
     analyze();
+    scheduleSaveDraft();
   });
 
   $('stats').addEventListener('click', function(e){
@@ -1567,6 +2270,13 @@ function bind(){
     state.filter = (state.filter === f) ? 'all' : f;
     renderStats();
     renderTable();
+  });
+  $('stats').addEventListener('keydown', function(e){
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var card = e.target.closest('.stat');
+    if (!card) return;
+    e.preventDefault();
+    card.click();
   });
 
   $('tabs').addEventListener('click', function(e){
@@ -1582,6 +2292,7 @@ function bind(){
     if (!tr) return;
     var idx = parseInt(tr.getAttribute('data-idx'), 10);
     if (isNaN(idx)) return;
+    if (window.getSelection && String(window.getSelection()).trim()) return; /* 正在选文字复制时不折叠 */
     state.expanded = (state.expanded === idx) ? -1 : idx;
     renderTable();
     if (state.expanded >= 0 && document.querySelector){
@@ -1590,7 +2301,16 @@ function bind(){
     }
   });
 
+  $('btnCollapse').addEventListener('click', function(){
+    state.collapsed = !state.collapsed;
+    syncCollapseUI();
+  });
+
+  $('btnSwap').addEventListener('click', swapSides);
+  $('btnClearAll').addEventListener('click', clearAll);
+
   document.querySelectorAll('[data-act]').forEach(function(btn){
+    if (btn.closest('#sumCard')) return;
     btn.addEventListener('click', function(){
       var act = btn.dataset.act;
       if (act === 'sample'){
@@ -1598,9 +2318,13 @@ function bind(){
         $('inputB').value = SAMPLE_B;
         $('hdrA').dataset.touched = '';
         $('hdrB').dataset.touched = '';
-        state.cmpTouched = false;
+        state.restoredPairs = false;
         state.colSig = '';
         state.filter = 'all';
+        state.query = '';
+        $('qInput').value = '';
+        $('delimSel').value = 'auto';
+        state.delim = 'auto';
         recompute();
       } else if (act === 'clear'){
         var side = btn.dataset.side;
@@ -1616,7 +2340,7 @@ function bind(){
     var tsv = buildTSV();
     if (!tsv){ toast('没有可复制的内容', true); return; }
     copyText(tsv).then(function(ok){
-      if (ok) toast('已复制 ' + (currentRows().length) + ' 条，可直接粘回 Excel');
+      if (ok) toast('已复制 ' + currentRows().length + ' 条，可直接粘回 Excel（第 1 行是表头，公式按 A1 起算）');
       else toast('复制失败，请手动全选表格复制', true);
     });
   });
@@ -1633,7 +2357,7 @@ function bind(){
     a.click();
     document.body.removeChild(a);
     setTimeout(function(){ URL.revokeObjectURL(url); }, 1500);
-    toast('已导出 ' + (currentRows().length) + ' 条');
+    toast('已导出 ' + currentRows().length + ' 条');
   });
 
   $('updBtn').addEventListener('click', function(){
@@ -1665,12 +2389,22 @@ function bind(){
       }
       var reader = new FileReader();
       reader.onload = function(ev){
-        ta.value = String(ev.target.result || '');
+        var buf = ev.target.result;
+        var bytes = new Uint8Array(buf);
+        var text;
+        /* Excel 导出的 CSV 常是 GBK，先尝试 UTF-8 严格解码，失败再按 GBK */
+        try {
+          text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        } catch(err){
+          try { text = new TextDecoder('gbk').decode(bytes); } catch(e2){ text = new TextDecoder('utf-8').decode(bytes); }
+        }
+        ta.value = String(text || '');
         $('hdr' + side).dataset.touched = '';
+        state.restoredPairs = false;
         state.colSig = '';
         recompute();
       };
-      reader.readAsText(f, 'UTF-8');
+      reader.readAsArrayBuffer(f);
     });
   });
 }
@@ -1699,16 +2433,18 @@ function scheduleSaveDraft(){
 function saveDraft(){
   try {
     localStorage.setItem(DRAFT_KEY, JSON.stringify({
+      v: 2,
       a: $('inputA').value,
       b: $('inputB').value,
       ka: state.keyIndexA,
       kb: state.keyIndexB,
       lk: state.linkKey,
-      c: state.cmpIndexes,
+      pairs: state.pairs.map(function(p){ return { a: p.a, b: p.b, sum: !!p.sum }; }),
       m: state.matchMode,
       t: state.tolerance,
       ic: state.ignoreCase,
-      q: state.query
+      q: state.query,
+      dl: $('delimSel').value
     }));
   } catch(e){}
 }
@@ -1725,7 +2461,14 @@ function loadDraft(){
     if (typeof d.ka === 'number') state.keyIndexA = d.ka;
     if (typeof d.kb === 'number') state.keyIndexB = d.kb;
     if (typeof d.lk === 'boolean') state.linkKey = d.lk;
-    if (Object.prototype.toString.call(d.c) === '[object Array]') state.cmpIndexes = d.c;
+    if (Object.prototype.toString.call(d.pairs) === '[object Array]'){
+      state.pairs = d.pairs.map(function(p){ return { a: p.a | 0, b: p.b | 0, sum: !!p.sum }; });
+      state.restoredPairs = true;
+    } else if (Object.prototype.toString.call(d.c) === '[object Array]'){
+      /* 旧版草稿：只有位置索引数组，迁移成对照列 */
+      state.pairs = d.c.map(function(idx){ return { a: idx, b: idx, sum: undefined }; });
+      state.restoredPairs = true;
+    }
     if (d.m === 'fuzzy' || d.m === 'exact') state.matchMode = d.m;
     if (typeof d.t === 'number') state.tolerance = d.t;
     if (typeof d.ic === 'boolean'){
@@ -1733,6 +2476,13 @@ function loadDraft(){
       $('ignoreCase').checked = d.ic;
     }
     if (typeof d.q === 'string') state.query = d.q;
+    if (typeof d.dl === 'string'){
+      var okDl = ['auto', 'tab', ',', ';', 'space', 'single'];
+      if (okDl.indexOf(d.dl) >= 0){
+        $('delimSel').value = d.dl;
+        state.delim = (d.dl === 'tab') ? '\t' : d.dl;
+      }
+    }
     $('tolInput').value = state.tolerance;
     $('qInput').value = state.query;
     return true;
@@ -1777,7 +2527,18 @@ window.__DIFF__ = {
   currentRows: currentRows,
   state: state,
   analyze: analyze,
-  recompute: recompute
+  recompute: recompute,
+  buildMatrix: buildMatrix,
+  buildTSV: buildTSV,
+  buildCSV: buildCSV,
+  buildSumTSV: buildSumTSV,
+  buildFormulaTSV: buildFormulaTSV,
+  fxFormulas: fxFormulas,
+  catSums: catSums,
+  sumBlock: sumBlock,
+  guessPairs: guessPairs,
+  fmtNum: fmtNum,
+  colLetter: colLetter
 };
 
 /* 输入框提示文案用 JS 设置，避免 HTML 属性里换行转义问题 */
@@ -1803,8 +2564,10 @@ if (restored){
   state.colSig = '';
   syncModeUI();
 }
+syncCollapseUI();
 
 recompute();
+booting = false;
 initVersion();
 setTimeout(checkUpdate, 2500);
 
