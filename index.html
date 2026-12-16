@@ -293,6 +293,24 @@ table.rawtab{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5
 .rawtab tr.rk-same td.rno{border-left-color:#12B76A;color:var(--green)}
 .rawtab td.rk-cell{background:#FEDF89 !important;font-weight:600;color:#7A2E0E;box-shadow:inset 0 0 0 1px #FDB022}
 .rawtab tr:hover td{filter:brightness(.985)}
+/* ---------- 定位到原表行 ---------- */
+.locbanner{display:inline-flex;align-items:center;gap:7px;background:#FEF0C7;border:1px solid #FEC84B;border-radius:7px;padding:3px 6px 3px 9px;font-size:12.5px;color:#7A2E0E;margin-left:auto;flex-wrap:wrap;max-width:100%}
+.rawbar .locbanner + .raw-hint{margin-left:0}
+.locbanner .locpin{font-weight:600;white-space:nowrap}
+.locbanner .lockey{font-family:ui-monospace,Consolas,monospace;font-size:12px;word-break:break-all}
+.locbanner .locrows{white-space:nowrap;color:#93370D}
+.locbanner .locclr{border:0;background:transparent;color:#93370D;font-size:15px;line-height:1;padding:2px 6px;border-radius:5px;width:22px;height:22px;display:grid;place-items:center}
+.locbanner .locclr:hover{background:rgba(147,55,13,.12);border:0}
+.rawtab tr.rk-locate td{background:#FEDF89 !important;box-shadow:inset 0 2px 0 #DC6803, inset 0 -2px 0 #DC6803}
+.rawtab tr.rk-locate td.rno{border-left-color:#B54708;color:#7A2E0E;font-weight:700}
+.rawtab tr.rk-locate td.rk-cell{background:#FDB022 !important}
+.rawtab tr.rk-locate td:first-child{box-shadow:inset 2px 0 0 #DC6803, inset 0 2px 0 #DC6803, inset 0 -2px 0 #DC6803}
+.rawtab tr.rk-locate td:last-child{box-shadow:inset -2px 0 0 #DC6803, inset 0 2px 0 #DC6803, inset 0 -2px 0 #DC6803}
+.rawtab tr.rk-locate .rawtag{background:#B54708;color:#fff}
+.det-acts{padding:11px 14px 0}
+.locgoto{color:var(--brand);border-color:#C9D8F1;background:#F5F8FE}
+.locgoto:hover{background:#EAF1FC;border-color:#A9BFE8}
+tr.rowclick:hover td.rowacts .mini{color:var(--brand);border-color:#A9BFE8}
 @media(max-width:860px){
   .raw-wrap{grid-template-columns:minmax(0,1fr)}
   .raw-hint{margin-left:0}
@@ -486,6 +504,7 @@ table.rawtab{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5
     <div class="rawchips" id="rawChips"></div>
     <button type="button" class="mini" id="rawOnlyDiff" title="只高亮不一致的行（只在表A / 只在表B / 值不同 / 近似）">只看不一致</button>
     <button type="button" class="mini" id="rawAll" title="把一致的、跳过的也标出来">全部标注</button>
+    <span class="locbanner" id="locBanner" hidden></span>
     <span class="hint raw-hint" id="rawHint">点上面的类型开关，决定在原表上高亮哪些</span>
   </div>
 
@@ -502,8 +521,8 @@ table.rawtab{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5
 /* ============================================================
    版本信息 —— 发版时由 release.js 自动写入，不要手改
    ============================================================ */
-var APP_VERSION = 'v2.1.0';
-var BUILD_TIME = '2026-12-16 23:32';
+var APP_VERSION = 'v2.2.0';
+var BUILD_TIME = '2026-12-17 00:08';
 
 /* ============================================================
    工具函数
@@ -813,7 +832,8 @@ var state = {
   colSig: '',
   restoredPairs: false,
   view: 'list',         // 'list' = 差异清单；'raw' = 原始数据高亮
-  rawShow: { onlyA: true, onlyB: true, diff: true, fuzzy: true, same: false }
+  rawShow: { onlyA: true, onlyB: true, diff: true, fuzzy: true, same: false },
+  locate: null,         // 定位到原表的行：{ idx, ai, bi, type, key }
 };
 
 var TAGS = { onlyA: '只在表A', onlyB: '只在表B', diff: '值不同', same: '一致', fuzzy: '近似' };
@@ -1258,6 +1278,7 @@ function fuzzyPair(rowsA, rowsB, kiA, kiB, aList, bList, tol){
 function analyze(){
   var t0 = nowMs();
   state.expanded = -1;
+  state.locate = null;
   var A = state.A, B = state.B;
 
   if (!A || !B || !A.rows.length || !B.rows.length){
@@ -1601,13 +1622,13 @@ function renderTable(){
     '<th style="width:1%">' + esc(keyName) + '</th>';
 
   for (var c = 0; c < pairs.length; c++) html += '<th style="width:1%">' + esc(pairName(pairs[c])) + '</th>';
-  html += '<th style="width:62px">A 行</th><th style="width:62px">B 行</th><th></th></tr></thead><tbody>';
+  html += '<th style="width:74px" title="这条记录在表A原始粘贴内容里的行号">表A行号</th><th style="width:74px" title="这条记录在表B原始粘贴内容里的行号">表B行号</th><th style="width:64px"></th></tr></thead><tbody>';
 
   var colCount = pairs.length + 5;
   for (var t = 0; t < shown.length; t++){
     var it = shown[t];
     var tagText = it.type === 'fuzzy' ? ('近似 ' + it.delta + 's') : TAGS[it.type];
-    html += '<tr class="rowclick" data-idx="' + it._i + '">';
+    html += '<tr class="rowclick" data-idx="' + it._i + '" title="点这一行 → 到原表里定位到它所在的行">';
     html += '<td><span class="tag ' + it.type + '">' + tagText + '</span>' +
             (it.dup ? '<span class="dup" title="该键在表中出现多次">重复</span>' : '') + '</td>';
 
@@ -1635,10 +1656,11 @@ function renderTable(){
 
     html += '<td class="rowno">' + (it.ai >= 0 ? state.A.lineNos[it.ai] : '—') + '</td>';
     html += '<td class="rowno">' + (it.bi >= 0 ? state.B.lineNos[it.bi] : '—') + '</td>';
-    html += '<td></td>';
+    html += '<td class="rowacts"><button type="button" class="mini expbtn" data-exp="' + it._i + '" title="展开 / 收起两边完整字段对照">' + (state.expanded === it._i ? '收起' : '详情') + '</button></td>';
     html += '</tr>';
 
     if (state.expanded === it._i) html += detailRow(it, colCount);
+
   }
   html += '</tbody></table>';
 
@@ -1696,6 +1718,8 @@ function renderRaw(){
       '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#C3CEE3" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
       '<path d="M4 6h16M4 12h10M4 18h13"/></svg>' +
       '粘贴两张表后，这里会按<b>原始行顺序</b>展示表 A / 表 B，并把不一致的行直接高亮出来</div>';
+    var lb0 = $('locBanner');
+    if (lb0){ lb0.hidden = true; lb0.innerHTML = ''; }
     return;
   }
 
@@ -1708,6 +1732,69 @@ function renderRaw(){
     if (it.bi >= 0) mapB[it.bi] = it;
   }
   box.innerHTML = rawPane('A', r, mapA) + rawPane('B', r, mapB);
+  renderLocBanner();
+  if (state.locate) centerLocatedPanes();
+}
+
+/* ---------- 点结果项 → 定位到原表具体行 ---------- */
+function locateRowText(loc){
+  var parts = [];
+  if (loc.ai >= 0 && state.A) parts.push('表A 第 ' + state.A.lineNos[loc.ai] + ' 行');
+  if (loc.bi >= 0 && state.B) parts.push('表B 第 ' + state.B.lineNos[loc.bi] + ' 行');
+  return parts.join(' · ');
+}
+
+function renderLocBanner(){
+  var lb = $('locBanner');
+  if (!lb) return;
+  var loc = state.locate;
+  if (!loc || state.view !== 'raw'){ lb.hidden = true; lb.innerHTML = ''; return; }
+  lb.hidden = false;
+  lb.innerHTML = '<span class="locpin">📍 已定位</span><b class="lockey">' + esc(loc.key) + '</b>' +
+    '<span class="locrows">' + esc(locateRowText(loc)) + '</span>' +
+    '<button type="button" class="locclr" id="locClear" title="取消定位" aria-label="取消定位">×</button>';
+}
+
+function centerLocatedPanes(){
+  var loc = state.locate;
+  if (!loc) return;
+  var panes = document.querySelectorAll('#rawWrap .raw-pane');
+  var targets = [[panes[0], loc.ai], [panes[1], loc.bi]];
+  for (var k = 0; k < targets.length; k++){
+    var pane = targets[k][0], rowIdx = targets[k][1];
+    if (!pane || rowIdx < 0) continue;
+    var cont = pane.querySelector('.raw-scroll');
+    var tr = pane.querySelector('tr[data-row="' + rowIdx + '"]');
+    if (!cont || !tr) continue;
+    var cr = cont.getBoundingClientRect(), rr = tr.getBoundingClientRect();
+    var delta = rr.top - cr.top + cont.scrollTop;
+    cont.scrollTop = Math.max(0, delta - cont.clientHeight / 2 + rr.height / 2);
+  }
+}
+
+function locateItem(idx){
+  var r = state.result;
+  if (!r || !r.items.length) return;
+  var it = null;
+  for (var i = 0; i < r.items.length; i++){ if (r.items[i]._i === idx){ it = r.items[i]; break; } }
+  if (!it || (it.ai < 0 && it.bi < 0)) return;
+
+  /* 该类型没有开高亮时自动打开，保证定位行能看见 */
+  if (!state.rawShow[it.type]) state.rawShow[it.type] = true;
+  state.locate = { idx: idx, ai: it.ai, bi: it.bi, type: it.type, key: it.key };
+  state.expanded = -1;
+  state.view = 'raw';
+  renderTable();
+  scheduleSaveDraft();
+
+  toast('已定位：' + locateRowText(state.locate));
+  requestAnimationFrame(function(){
+    var bar = $('rawBar');
+    if (bar && bar.scrollIntoView){
+      try { bar.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch(e){ bar.scrollIntoView(); }
+    }
+    setTimeout(centerLocatedPanes, 80);
+  });
 }
 
 function rawPane(side, r, map){
@@ -1739,7 +1826,11 @@ function rawPane(side, r, map){
       }
     }
 
-    body += '<tr' + (on ? ' class="rk rk-' + type + '"' : '') + '>';
+    var isLoc = !!(state.locate && (isA ? state.locate.ai === i : state.locate.bi === i));
+    var trCls = [];
+    if (on) trCls.push('rk rk-' + type);
+    if (isLoc) trCls.push('rk-locate');
+    body += '<tr' + (trCls.length ? ' class="' + trCls.join(' ') + '"' : '') + ' data-row="' + i + '">';
     body += '<td class="rno">' + info.lineNos[i] + '</td>';
     for (c = 0; c < info.width; c++){
       var v = rows[i][c];
@@ -1971,9 +2062,12 @@ function keyColumnLabel(){
 
 /* 展开行：把这条记录在两边的完整字段并排摊开，方便直接核对 */
 function detailRow(it, colspan){
-  return '<tr class="det"><td colspan="' + colspan + '"><div class="det-grid">' +
-    detailCol('A', it.ai) + detailCol('B', it.bi) +
-    '</div></td></tr>';
+  var where = [];
+  if (it.ai >= 0) where.push('表A 第 ' + state.A.lineNos[it.ai] + ' 行');
+  if (it.bi >= 0) where.push('表B 第 ' + state.B.lineNos[it.bi] + ' 行');
+  return '<tr class="det"><td colspan="' + colspan + '">' +
+    '<div class="det-acts"><button type="button" class="mini locgoto" data-loc="' + it._i + '" title="切到原始数据并滚动到这一行">◎ 在原始表中定位这一行' + (where.length ? '（' + esc(where.join(' / ')) + '）' : '') + '</button></div>' +
+    '<div class="det-grid">' + detailCol('A', it.ai) + detailCol('B', it.bi) + '</div></td></tr>';
 }
 
 function detailCol(side, rowIdx){
@@ -2474,11 +2568,17 @@ function bind(){
     var btn = e.target.closest('button[data-view]');
     if (!btn) return;
     state.view = btn.dataset.view;
+    state.locate = null;
     renderTable();
     scheduleSaveDraft();
   });
 
   $('rawBar').addEventListener('click', function(e){
+    if (e.target.closest('#locClear')){
+      state.locate = null;
+      renderTable();
+      return;
+    }
     var chip = e.target.closest('.rawchip');
     if (chip){
       var k = chip.dataset.show;
@@ -2530,17 +2630,28 @@ function bind(){
   });
 
   $('tableWrap').addEventListener('click', function(e){
+    /* 详情按钮：展开 / 收起完整字段对照 */
+    var expBtn = e.target.closest('[data-exp]');
+    if (expBtn){
+      var eidx = parseInt(expBtn.getAttribute('data-exp'), 10);
+      if (isNaN(eidx)) return;
+      state.expanded = (state.expanded === eidx) ? -1 : eidx;
+      renderTable();
+      var el = document.querySelector('tr[data-idx="' + eidx + '"]');
+      if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    /* 详情面板里的「在原始表中定位」按钮 */
+    var locBtn = e.target.closest('[data-loc]');
+    if (locBtn){
+      locateItem(parseInt(locBtn.getAttribute('data-loc'), 10));
+      return;
+    }
+    /* 点整行：定位到原表里这一条所在的行 */
     var tr = e.target.closest('tr[data-idx]');
     if (!tr) return;
-    var idx = parseInt(tr.getAttribute('data-idx'), 10);
-    if (isNaN(idx)) return;
-    if (window.getSelection && String(window.getSelection()).trim()) return; /* 正在选文字复制时不折叠 */
-    state.expanded = (state.expanded === idx) ? -1 : idx;
-    renderTable();
-    if (state.expanded >= 0 && document.querySelector){
-      var el = document.querySelector('tr[data-idx="' + idx + '"]');
-      if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
-    }
+    if (window.getSelection && String(window.getSelection()).trim()) return; /* 正在选文字时不触发 */
+    locateItem(parseInt(tr.getAttribute('data-idx'), 10));
   });
 
   $('btnCollapse').addEventListener('click', function(){
@@ -2792,7 +2903,9 @@ window.__DIFF__ = {
   sumBlock: sumBlock,
   guessPairs: guessPairs,
   fmtNum: fmtNum,
-  colLetter: colLetter
+  colLetter: colLetter,
+  locateItem: locateItem,
+  centerLocatedPanes: centerLocatedPanes
 };
 
 /* 输入框提示文案用 JS 设置，避免 HTML 属性里换行转义问题 */
