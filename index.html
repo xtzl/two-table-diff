@@ -239,6 +239,66 @@ td.rowno{color:#A8B1C4;font-variant-numeric:tabular-nums;font-size:11.5px}
 .trunc{padding:10px 12px;font-size:12px;color:var(--amber);background:var(--amber-bg);border-radius:0 0 var(--r) var(--r)}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 
+/* ---------- 视图切换 / 原始数据高亮 ---------- */
+.viewseg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;flex:none}
+.viewseg button{border:0;border-radius:0;padding:0 13px;height:30px;line-height:30px;font-size:12.5px;color:var(--muted);background:transparent}
+.viewseg button:hover{background:#F7F9FC;border:0}
+.viewseg button.on{background:var(--brand);color:#fff;font-weight:500}
+.viewseg button + button{border-left:1px solid var(--line)}
+.viewseg button.on + button{border-left-color:var(--brand)}
+.rawbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:9px 12px;margin-bottom:10px}
+.rawchips{display:flex;gap:6px;flex-wrap:wrap}
+.rawchip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:#fff;border-radius:7px;padding:4px 10px;font-size:12.5px;color:#98A2B3;line-height:1.5}
+.rawchip:hover{border-color:#C3CEE3}
+.rawchip i{width:8px;height:8px;border-radius:2px;background:#D0D5DD;display:inline-block}
+.rawchip b{font-weight:600;font-variant-numeric:tabular-nums;margin-left:2px}
+.rawchip.on{color:#344054;background:#FAFBFD;border-color:#C3CEE3;font-weight:500}
+.rawchip.on[data-show="onlyA"]{background:#FEF3F2;border-color:#FECDCA;color:var(--red)}
+.rawchip.on[data-show="onlyA"] i{background:var(--red)}
+.rawchip.on[data-show="onlyB"]{background:#EFF8FF;border-color:#B2DDFF;color:var(--blue)}
+.rawchip.on[data-show="onlyB"] i{background:var(--blue)}
+.rawchip.on[data-show="diff"]{background:#FFFAEB;border-color:#FEDF89;color:var(--amber)}
+.rawchip.on[data-show="diff"] i{background:#DC6803}
+.rawchip.on[data-show="fuzzy"]{background:#F4F3FF;border-color:#D9D6FE;color:#6941C6}
+.rawchip.on[data-show="fuzzy"] i{background:#7F56D9}
+.rawchip.on[data-show="same"]{background:#ECFDF3;border-color:#ABEFC6;color:var(--green)}
+.rawchip.on[data-show="same"] i{background:#12B76A}
+.raw-hint{margin-left:auto}
+.raw-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.raw-pane{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;min-width:0}
+.raw-hd{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line2);background:#FAFBFD}
+.raw-meta{font-size:12px;color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums}
+.raw-scroll{overflow:auto;max-height:min(62vh,660px)}
+table.rawtab{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px}
+.rawtab thead th{position:sticky;top:0;z-index:2;background:#F7F9FC;text-align:left;padding:7px 10px;font-size:11.5px;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);white-space:nowrap}
+.rawtab td{padding:6px 10px;border-bottom:1px solid var(--line2);white-space:nowrap}
+.rawtab td.rno{color:#98A2B3;font-size:11.5px;font-variant-numeric:tabular-nums;width:44px;border-left:3px solid transparent}
+.rawtab td.rawtagcell{width:1%;text-align:right}
+.rawtag{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:5px;white-space:nowrap;line-height:1.6}
+.rawtag.off{color:#A8B1C4;background:#F7F9FC;font-weight:400}
+.rawtag.onlyA{background:var(--red-bg);color:var(--red)}
+.rawtag.onlyB{background:var(--blue-bg);color:var(--blue)}
+.rawtag.diff{background:var(--amber-bg);color:var(--amber)}
+.rawtag.fuzzy{background:#F4F3FF;color:#6941C6}
+.rawtag.same{background:var(--green-bg);color:var(--green)}
+.rawtab tr.rk-onlyA td{background:#FEF3F2}
+.rawtab tr.rk-onlyA td.rno{border-left-color:var(--red);color:var(--red);font-weight:600}
+.rawtab tr.rk-onlyB td{background:#EFF8FF}
+.rawtab tr.rk-onlyB td.rno{border-left-color:var(--blue);color:var(--blue);font-weight:600}
+.rawtab tr.rk-diff td{background:#FFFAEB}
+.rawtab tr.rk-diff td.rno{border-left-color:#DC6803;color:var(--amber);font-weight:600}
+.rawtab tr.rk-fuzzy td{background:#F4F3FF}
+.rawtab tr.rk-fuzzy td.rno{border-left-color:#7F56D9;color:#6941C6;font-weight:600}
+.rawtab tr.rk-same td{background:#F6FEF9}
+.rawtab tr.rk-same td.rno{border-left-color:#12B76A;color:var(--green)}
+.rawtab td.rk-cell{background:#FEDF89 !important;font-weight:600;color:#7A2E0E;box-shadow:inset 0 0 0 1px #FDB022}
+.rawtab tr:hover td{filter:brightness(.985)}
+@media(max-width:860px){
+  .raw-wrap{grid-template-columns:minmax(0,1fr)}
+  .raw-hint{margin-left:0}
+  .viewseg button{padding:0 10px}
+}
+
 @media(max-width:860px){
   .app{padding:16px 14px 48px}
   .panes{grid-template-columns:minmax(0,1fr)}
@@ -402,10 +462,14 @@ td.rowno{color:#A8B1C4;font-variant-numeric:tabular-nums;font-size:11.5px}
 
   <div class="toolbar">
     <div class="tb-left">
+      <div class="viewseg" id="viewSeg" role="tablist" aria-label="显示方式">
+        <button type="button" data-view="list" class="on" title="按差异类型列出的处理清单">差异清单</button>
+        <button type="button" data-view="raw" title="在原表数据上直接高亮不一致的行">原始数据高亮</button>
+      </div>
       <div class="tabs" id="tabs"></div>
       <span class="perf" id="perf"></span>
     </div>
-    <div class="actions">
+    <div class="actions" id="listActions">
       <div class="search">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
           <circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/>
@@ -416,6 +480,16 @@ td.rowno{color:#A8B1C4;font-variant-numeric:tabular-nums;font-size:11.5px}
       <button type="button" class="primary" id="btnCsv">导出 CSV</button>
     </div>
   </div>
+
+  <div class="rawbar" id="rawBar" hidden>
+    <span class="sum-lbl">在原表上高亮：</span>
+    <div class="rawchips" id="rawChips"></div>
+    <button type="button" class="mini" id="rawOnlyDiff" title="只高亮不一致的行（只在表A / 只在表B / 值不同 / 近似）">只看不一致</button>
+    <button type="button" class="mini" id="rawAll" title="把一致的、跳过的也标出来">全部标注</button>
+    <span class="hint raw-hint" id="rawHint">点上面的类型开关，决定在原表上高亮哪些</span>
+  </div>
+
+  <div class="raw-wrap" id="rawWrap" hidden></div>
 
   <div class="table-wrap" id="tableWrap"></div>
 
@@ -428,8 +502,8 @@ td.rowno{color:#A8B1C4;font-variant-numeric:tabular-nums;font-size:11.5px}
 /* ============================================================
    版本信息 —— 发版时由 release.js 自动写入，不要手改
    ============================================================ */
-var APP_VERSION = 'v2.0.0';
-var BUILD_TIME = '2026-12-16 22:36';
+var APP_VERSION = 'v2.1.0';
+var BUILD_TIME = '2026-12-16 23:32';
 
 /* ============================================================
    工具函数
@@ -737,7 +811,9 @@ var state = {
   collapsed: false,
   result: null,
   colSig: '',
-  restoredPairs: false
+  restoredPairs: false,
+  view: 'list',         // 'list' = 差异清单；'raw' = 原始数据高亮
+  rawShow: { onlyA: true, onlyB: true, diff: true, fuzzy: true, same: false }
 };
 
 var TAGS = { onlyA: '只在表A', onlyB: '只在表B', diff: '值不同', same: '一致', fuzzy: '近似' };
@@ -1472,11 +1548,27 @@ function cellValue(side, rowIdx, colIdx){
 
 function renderTable(){
   var wrap = $('tableWrap');
+  var rawWrap = $('rawWrap');
+  var rawBar = $('rawBar');
   var r = state.result;
   var hasData = state.A && state.A.rows.length && state.B && state.B.rows.length;
+  var isRaw = state.view === 'raw';
 
   renderSum();
   renderTabs();
+  renderViewUI();
+
+  if (isRaw){
+    wrap.hidden = true;
+    wrap.innerHTML = '';
+    rawWrap.hidden = false;
+    rawBar.hidden = !(r && r.items.length);
+    renderRaw();
+    return;
+  }
+  rawWrap.hidden = true;
+  rawBar.hidden = true;
+  wrap.hidden = false;
 
   if (!r || !hasData){
     wrap.innerHTML = '<div class="empty">' +
@@ -1555,6 +1647,120 @@ function renderTable(){
   }
 
   wrap.innerHTML = html;
+}
+
+/* ---------- 视图切换 / 原始数据高亮 ---------- */
+function renderViewUI(){
+  var isRaw = state.view === 'raw';
+  var btns = $('viewSeg').querySelectorAll('button');
+  for (var i = 0; i < btns.length; i++){
+    btns[i].classList.toggle('on', btns[i].dataset.view === state.view);
+  }
+  $('tabs').hidden = isRaw;
+  $('listActions').hidden = isRaw;
+  $('perf').hidden = isRaw;
+}
+
+var RAW_DEFS = [
+  { k: 'onlyA', label: '只在表A' },
+  { k: 'onlyB', label: '只在表B' },
+  { k: 'diff',  label: '值不同' },
+  { k: 'fuzzy', label: '近似一致' },
+  { k: 'same',  label: '完全一致' }
+];
+var RAW_LIMIT = 3000;
+
+function renderRawChips(r){
+  var html = '';
+  for (var i = 0; i < RAW_DEFS.length; i++){
+    var d = RAW_DEFS[i];
+    var n = (d.k === 'fuzzy') ? r.counts.fuzzy : r.counts[d.k];
+    var on = !!state.rawShow[d.k];
+    html += '<button type="button" class="rawchip' + (on ? ' on' : '') + '" data-show="' + d.k + '" aria-pressed="' + on + '" title="点一下' + (on ? '取消' : '开启') + '「' + d.label + '」的高亮"><i></i>' + d.label + '<b>' + n + '</b></button>';
+  }
+  $('rawChips').innerHTML = html;
+  var parts = [];
+  if (state.rawShow.onlyA) parts.push('只在表A');
+  if (state.rawShow.onlyB) parts.push('只在表B');
+  if (state.rawShow.diff) parts.push('值不同');
+  if (state.rawShow.fuzzy) parts.push('近似一致');
+  if (state.rawShow.same) parts.push('完全一致');
+  $('rawHint').textContent = parts.length ? ('当前高亮：' + parts.join('、')) : '当前没有勾选任何要标注的类型';
+}
+
+function renderRaw(){
+  var box = $('rawWrap');
+  var r = state.result;
+  if (!r || !r.items.length){
+    box.innerHTML = '<div class="empty" style="grid-column:1 / -1;background:#fff;border:1px solid var(--line);border-radius:var(--r)">' +
+      '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#C3CEE3" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M4 6h16M4 12h10M4 18h13"/></svg>' +
+      '粘贴两张表后，这里会按<b>原始行顺序</b>展示表 A / 表 B，并把不一致的行直接高亮出来</div>';
+    return;
+  }
+
+  renderRawChips(r);
+
+  var mapA = {}, mapB = {};
+  for (var i = 0; i < r.items.length; i++){
+    var it = r.items[i];
+    if (it.ai >= 0) mapA[it.ai] = it;
+    if (it.bi >= 0) mapB[it.bi] = it;
+  }
+  box.innerHTML = rawPane('A', r, mapA) + rawPane('B', r, mapB);
+}
+
+function rawPane(side, r, map){
+  var info = state[side];
+  if (!info) return '';
+  var isA = side === 'A';
+  var rows = info.rows;
+  var n = Math.min(rows.length, RAW_LIMIT);
+  var hiCount = 0;
+  var c, i;
+
+  var head = '<tr><th style="width:44px">行号</th>';
+  for (c = 0; c < info.width; c++) head += '<th>' + esc(colNameOf(side, c)) + '</th>';
+  head += '<th style="text-align:right">判定</th></tr>';
+
+  var body = '';
+  for (i = 0; i < n; i++){
+    var it = map[i];
+    var type = it ? it.type : 'skip';
+    var on = !!(it && state.rawShow[type]);
+    if (on) hiCount++;
+
+    /* 值不同 / 近似：把有差异的那一格再单独加深一层 */
+    var diffCols = {};
+    if (it && on && (type === 'diff' || type === 'fuzzy') && it.diffs && r.pairs){
+      for (var k = 0; k < it.diffs.length; k++){
+        var pp = r.pairs[it.diffs[k]];
+        if (pp) diffCols[isA ? pp.a : pp.b] = 1;
+      }
+    }
+
+    body += '<tr' + (on ? ' class="rk rk-' + type + '"' : '') + '>';
+    body += '<td class="rno">' + info.lineNos[i] + '</td>';
+    for (c = 0; c < info.width; c++){
+      var v = rows[i][c];
+      body += '<td' + (diffCols[c] ? ' class="rk-cell"' : '') + '>' + esc(v === undefined || v === null ? '' : v) + '</td>';
+    }
+    if (!it){
+      body += '<td class="rawtagcell"><span class="rawtag off">键为空·跳过</span></td>';
+    } else if (type === 'fuzzy'){
+      body += '<td class="rawtagcell"><span class="rawtag ' + (on ? 'fuzzy' : 'off') + '">近似 ' + it.delta + 's</span></td>';
+    } else {
+      body += '<td class="rawtagcell"><span class="rawtag ' + (on ? type : 'off') + '">' + TAGS[type] + '</span></td>';
+    }
+    body += '</tr>';
+  }
+
+  return '<div class="raw-pane">' +
+    '<div class="raw-hd"><span class="badge ' + (isA ? 'badge-a' : 'badge-b') + '">表 ' + side + '</span>' +
+      '<span class="raw-meta">' + rows.length + ' 行' + (hiCount ? ' · 高亮 ' + hiCount + ' 行' : '') + '</span></div>' +
+    '<div class="raw-scroll"><table class="rawtab"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
+    (rows.length > RAW_LIMIT ? '<div class="trunc">只显示前 ' + RAW_LIMIT + ' 行（导出不受影响）</div>' : '') +
+    '</div>';
 }
 
 /* ---------- 汇总求和面板 ---------- */
@@ -2264,13 +2470,48 @@ function bind(){
     scheduleSaveDraft();
   });
 
+  $('viewSeg').addEventListener('click', function(e){
+    var btn = e.target.closest('button[data-view]');
+    if (!btn) return;
+    state.view = btn.dataset.view;
+    renderTable();
+    scheduleSaveDraft();
+  });
+
+  $('rawBar').addEventListener('click', function(e){
+    var chip = e.target.closest('.rawchip');
+    if (chip){
+      var k = chip.dataset.show;
+      state.rawShow[k] = !state.rawShow[k];
+      renderTable();
+      scheduleSaveDraft();
+      return;
+    }
+    if (e.target.closest('#rawOnlyDiff')){
+      state.rawShow = { onlyA: true, onlyB: true, diff: true, fuzzy: true, same: false };
+      renderTable();
+      scheduleSaveDraft();
+    } else if (e.target.closest('#rawAll')){
+      state.rawShow = { onlyA: true, onlyB: true, diff: true, fuzzy: true, same: true };
+      renderTable();
+      scheduleSaveDraft();
+    }
+  });
+
   $('stats').addEventListener('click', function(e){
     var card = e.target.closest('.stat');
     if (!card) return;
     var f = card.dataset.filter;
-    state.filter = (state.filter === f) ? 'all' : f;
+    if (state.view === 'raw'){
+      /* 在高亮视图点统计卡片：回到差异清单并只看这一类 */
+      state.view = 'list';
+      state.filter = f;
+    } else {
+      state.filter = (state.filter === f) ? 'all' : f;
+    }
     renderStats();
     renderTable();
+    scheduleSaveDraft();
   });
   $('stats').addEventListener('keydown', function(e){
     if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -2445,6 +2686,8 @@ function saveDraft(){
       t: state.tolerance,
       ic: state.ignoreCase,
       q: state.query,
+      view: state.view,
+      rs: state.rawShow,
       dl: $('delimSel').value
     }));
   } catch(e){}
@@ -2477,6 +2720,16 @@ function loadDraft(){
       $('ignoreCase').checked = d.ic;
     }
     if (typeof d.q === 'string') state.query = d.q;
+    if (d.view === 'raw' || d.view === 'list') state.view = d.view;
+    if (d.rs && typeof d.rs === 'object'){
+      state.rawShow = {
+        onlyA: d.rs.onlyA !== false,
+        onlyB: d.rs.onlyB !== false,
+        diff: d.rs.diff !== false,
+        fuzzy: d.rs.fuzzy !== false,
+        same: !!d.rs.same
+      };
+    }
     if (typeof d.dl === 'string'){
       var okDl = ['auto', 'tab', ',', ';', 'space', 'single'];
       if (okDl.indexOf(d.dl) >= 0){
