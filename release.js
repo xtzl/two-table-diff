@@ -41,7 +41,7 @@ fs.writeFileSync(htmlPath, html);
 let readme = fs.readFileSync(readmePath, 'utf8');
 const entry = `- **v${ver}** ${stamp}${note ? ' — ' + note : ''}`;
 if (readme.includes('## 更新日志')) {
-  readme = readme.replace(/(## 更新日志\n\n)/, `$1${entry}\n`);
+  readme = readme.replace(/(## 更新日志\r?\n\r?\n)/, (m) => m + entry + '\n');
 } else {
   readme = readme.trimEnd() + `\n\n## 更新日志\n\n${entry}\n`;
 }
