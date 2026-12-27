@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="把两张表分别粘贴进来，自动找出单号缺失、金额对不上的差异记录；可左右自由配对比较列、按分类汇总求和并复制 Excel 公式。纯本地运行，数据不上传。">
+<meta name="description" content="粘贴或导入 Excel，自动找出两表差异：单号缺失、金额对不上；支持多列组合键，自动识别库存变更表 / 历史库存表 / 汇付对账表，一键列出数量、成本、价税、未对账、重复单号等差异点。纯浏览器本地运行，数据不上传。">
 <meta name="theme-color" content="#2F5597">
 <title>两表差异比对</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232F5597'/%3E%3Crect x='13' y='15' width='16' height='34' rx='3' fill='none' stroke='%23fff' stroke-width='4'/%3E%3Crect x='35' y='15' width='16' height='34' rx='3' fill='none' stroke='%23fff' stroke-width='4'/%3E%3Cpath d='M18 25h6M18 32h6M40 25h6M40 32h6' stroke='%23fff' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -380,6 +380,64 @@ tr.rowclick:hover td.rowacts .mini{color:var(--brand);border-color:#A9BFE8}
   .hdr h1{font-size:17px}
   .stat-s{font-size:11px}
 }
+.filelink{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer}
+.fsheet{font-size:11.5px;padding:2px 20px 2px 6px;border-radius:6px;max-width:150px;height:24px;background-position:right 5px center}
+.combo-box{margin-top:2px;border:1px solid var(--line);border-radius:9px;background:#FBFCFE;padding:8px 10px;max-width:680px}
+.combo-hd{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);margin-bottom:6px;flex-wrap:wrap}
+.combo-hd .mini{padding:2px 8px;font-size:11.5px}
+.combo-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.combo-col{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-width:0}
+.combo-lbl{font-size:11px;color:#98A2B3;margin-right:2px;white-space:nowrap}
+.combo-chip{font-size:11.5px;padding:2px 8px;border-radius:6px;border:1px solid var(--line);background:#fff;color:#475467;line-height:1.6;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.combo-chip.on{background:#EEF3FC;border-color:#A9BFE8;color:var(--brand);font-weight:600}
+.combo-chip:hover{border-color:#C3CEE3}
+
+/* 智能核对（库存 / 对账 差异点） */
+.rules-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin-top:16px;overflow:hidden;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.rules-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:13px 16px;border-bottom:1px solid var(--line2);background:linear-gradient(180deg,#F8FAFE,#FFFFFF)}
+.rules-title{font-size:14px;font-weight:600;letter-spacing:-.005em}
+.rules-sub{font-size:12px;color:var(--muted);margin-left:8px}
+.rules-acts{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rchip{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:4px 10px;border-radius:20px;border:1px solid var(--line);background:#fff;color:#475467;cursor:pointer;line-height:1.5;transition:.12s}
+.rchip b{font-weight:600;font-variant-numeric:tabular-nums}
+.rchip:hover{border-color:#C3CEE3;background:#FAFBFD}
+.rchip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.rchip .dot{width:7px;height:7px;border-radius:50%;display:inline-block;background:#98A2B3}
+.rchip.on .dot{background:#fff}
+.rchip.sev-red .dot{background:#D92D20}.rchip.sev-amber .dot{background:#DC6803}.rchip.sev-blue .dot{background:#2E90FA}
+.rules-body{padding:12px 16px 4px}
+.rules-chips{display:flex;flex-wrap:wrap;gap:7px}
+.rules-ok{margin-top:9px;display:flex;flex-direction:column;gap:4px}
+.okline{font-size:12px;color:#067647;display:flex;gap:6px;align-items:flex-start;line-height:1.6}
+.okline::before{content:'✓';font-weight:700;flex:none}
+.infoline{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:flex-start;line-height:1.6}
+.infoline::before{content:'·';font-weight:700;flex:none;color:#98A2B3}
+.rules-wrap{overflow:auto;max-height:min(56vh,580px);margin:10px 0 0;border-top:1px solid var(--line2)}
+table.rtab{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px}
+.rtab thead th{position:sticky;top:0;z-index:2;background:#F7F9FC;text-align:left;padding:8px 10px;font-size:11.5px;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);white-space:nowrap}
+.rtab td{padding:7px 10px;border-bottom:1px solid var(--line2);vertical-align:top}
+.rtab tr:last-child td{border-bottom:0}
+.rtab td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rtab td.obj{font-family:ui-monospace,Consolas,monospace;font-size:12px;white-space:nowrap;max-width:230px;overflow:hidden;text-overflow:ellipsis}
+.rtab td.detail{min-width:260px;max-width:460px;white-space:normal;line-height:1.55}
+.rtab td.extra{color:var(--muted);font-size:11.5px;min-width:140px;max-width:260px;white-space:normal}
+.rtab td.name{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rtab tbody tr:hover td{background:#FAFBFD}
+.rtag{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:5px;white-space:nowrap;line-height:1.7}
+.rtag.sev-red{background:var(--red-bg);color:var(--red)}
+.rtag.sev-amber{background:var(--amber-bg);color:var(--amber)}
+.rtag.sev-blue{background:var(--blue-bg);color:var(--blue)}
+.rules-foot{padding:8px 16px 12px;font-size:11.5px;color:#98A2B3;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.rules-foot .warn-note{color:var(--amber)}
+.rules-empty{padding:26px 16px 22px;text-align:center;color:#067647;font-size:13px}
+.rules-empty b{display:block;font-size:15px;margin-bottom:4px}
+.rules-only .toolbar,.rules-only .stats,.rules-only #sumCard,.rules-only #warnBox,.rules-only #tableWrap,.rules-only #rawBar,.rules-only #rawWrap{display:none !important}
+@media(max-width:860px){
+  .combo-cols{grid-template-columns:minmax(0,1fr)}
+  .rules-hd{padding:11px 12px}
+  .rules-body{padding:10px 12px 2px}
+  .rules-acts{margin-left:0;width:100%}
+}
 </style>
 </head>
 <body>
@@ -404,7 +462,7 @@ tr.rowclick:hover td.rowacts .mini{color:var(--brand);border-color:#A9BFE8}
       </div>
       <div>
         <h1>两表差异比对</h1>
-        <p>左边粘表 A，右边粘表 B，自动找出单号缺失、金额对不上的记录，并可按分类求和</p>
+        <p>粘贴或导入两张表，自动找出单号缺失、金额对不上的记录；库存表 / 汇付对账表还能自动识别差异点</p>
       </div>
     </div>
     <div class="hdr-r">
@@ -429,7 +487,9 @@ tr.rowclick:hover td.rowacts .mini{color:var(--brand);border-color:#A9BFE8}
       <textarea id="inputA" spellcheck="false"></textarea>
       <div class="pane-ft">
         <label class="chk"><input type="checkbox" id="hdrA"> 首行是标题行</label>
+        <select class="fsheet" id="sheetA" hidden aria-label="选择工作表"></select>
         <div class="ft-actions">
+          <label class="link filelink" title="直接读取 .xlsx / .xls / .csv 文件（本机浏览器内解析，不上传）">导入 Excel<input type="file" id="fileA" accept=".xlsx,.xls,.csv,.txt,.tsv" hidden></label>
           <button class="link" type="button" data-act="sample">填入示例</button>
           <button class="link" type="button" data-act="clear" data-side="A">清空</button>
         </div>
@@ -444,7 +504,9 @@ tr.rowclick:hover td.rowacts .mini{color:var(--brand);border-color:#A9BFE8}
       <textarea id="inputB" spellcheck="false"></textarea>
       <div class="pane-ft">
         <label class="chk"><input type="checkbox" id="hdrB"> 首行是标题行</label>
+        <select class="fsheet" id="sheetB" hidden aria-label="选择工作表"></select>
         <div class="ft-actions">
+          <label class="link filelink" title="直接读取 .xlsx / .xls / .csv 文件（本机浏览器内解析，不上传）">导入 Excel<input type="file" id="fileB" accept=".xlsx,.xls,.csv,.txt,.tsv" hidden></label>
           <button class="link" type="button" data-act="sample">填入示例</button>
           <button class="link" type="button" data-act="clear" data-side="B">清空</button>
         </div>
@@ -467,6 +529,17 @@ tr.rowclick:hover td.rowacts .mini{color:var(--brand);border-color:#A9BFE8}
         <select id="keySelA" aria-label="表A用哪一列"><option value="0">第 1 列</option></select>
         <span class="kp-sep">↔</span>
         <select id="keySelB" aria-label="表B用哪一列"><option value="0">第 1 列</option></select>
+      </div>
+      <div class="combo-box" id="comboBox" hidden>
+        <div class="combo-hd">
+          <span id="comboSummary"></span>
+          <button type="button" class="mini" id="btnComboEdit">修改组合键</button>
+          <button type="button" class="mini" id="btnComboSame">表B按列名配对</button>
+        </div>
+        <div class="combo-cols" id="comboCols">
+          <div class="combo-col" id="comboA"></div>
+          <div class="combo-col" id="comboB"></div>
+        </div>
       </div>
     </div>
     <div class="field" id="modeField" hidden>
@@ -525,6 +598,25 @@ tr.rowclick:hover td.rowacts .mini{color:var(--brand);border-color:#A9BFE8}
 
   <section id="warnBox"></section>
 
+  <section class="rules-card" id="rulesCard" hidden>
+    <div class="rules-hd">
+      <div>
+        <span class="rules-title">智能核对 · 差异点</span>
+        <span class="rules-sub" id="rulesSub"></span>
+      </div>
+      <div class="rules-acts">
+        <button type="button" class="mini" id="btnRulesCopy" title="复制当前筛选下的差异点（可直接粘进 Excel）">复制差异点</button>
+        <button type="button" class="mini" id="btnRulesCsv" title="把全部差异点导出为 CSV">导出差异点 CSV</button>
+      </div>
+    </div>
+    <div class="rules-body">
+      <div class="rules-chips" id="ruleChips"></div>
+      <div class="rules-ok" id="rulesOk"></div>
+    </div>
+    <div class="rules-wrap" id="rulesWrap"></div>
+    <div class="rules-foot" id="rulesFoot"></div>
+  </section>
+
   <section class="stats" id="stats"></section>
 
   <section class="sumcard" id="sumCard" hidden></section>
@@ -582,8 +674,8 @@ tr.rowclick:hover td.rowacts .mini{color:var(--brand);border-color:#A9BFE8}
 /* ============================================================
    版本信息 —— 发版时由 release.js 自动写入，不要手改
    ============================================================ */
-var APP_VERSION = 'v2.4.0';
-var BUILD_TIME = '2026-12-17 00:52';
+var APP_VERSION = 'v3.0.0';
+var BUILD_TIME = '2026-12-27 23:40';
 
 /* ============================================================
    工具函数
@@ -847,7 +939,11 @@ function parseTable(text, delimMode){
 var HEADER_CN = ('序号 行号 单号 订单号 订单编号 订单 卡号 会员卡号 会员号 会员 编号 流水号 ' +
   '金额 实收 应收 实收金额 应收金额 交易额 支付金额 价格 单价 数量 次数 ' +
   '日期 消费日期 交易日期 时间 姓名 会员姓名 手机 手机号 电话 门店 店铺 门店名称 ' +
-  '状态 订单状态 支付方式 备注 类型 操作员 商品 项目 名称').split(' ');
+  '状态 订单状态 支付方式 备注 类型 操作员 商品 项目 名称 ' +
+  '仓库 商品名称 商品编码 商品条码 商品分类 单位 原数量 变更数量 变更后数量 变更金额 变更含税金额 ' +
+  '税率 税费 变更类型 摘要 变更时间 账期 供应商 操作人 操作终端 ' +
+  '最后变更账期 单位成本 库存价值 库存含税价值 ' +
+  '平台类型 平台订单号 系统支付单号 自动对账 服务费 应到账金额 系统交易金额 订单时间').split(' ');
 var HEADER_EN = ('id no order order_no orderno orderid card card_no cardno ' +
   'amount date name phone store status qty price remark index seq type').split(' ');
 
@@ -868,6 +964,9 @@ function isHeaderCell(v){
 function detectHeader(rows){
   if (rows.length < 2) return false;
   var first = rows[0], rest = rows.slice(1);
+
+  /* 命中已知业务表结构（库存变更 / 历史库存 / 汇付对账）直接认定为标题行 */
+  if (detectTypeFromHeader(first)) return true;
 
   var keyFirst = first[0] || '';
   var withDigit = 0;
@@ -909,7 +1008,14 @@ var state = {
   fxType: 'sumif',      // 公式类型：sumif | sumifs | sum | subtotal | countif | averageif
   amountTol: 0,         // 数值容差：金额等数字差在 ±amountTol 内视为一致（0 = 只要数值相等）
   sort: 'default',      // 差异清单排序：default | absdiff | diff | ai | bi
-  groupCol: -1          // 分组求和的列（表A列下标，-1 = 不分组）
+  groupCol: -1,         // 分组求和的列（表A列下标，-1 = 不分组）
+  keyColsA: [],         // 组合键：表A参与配对的列（keyIndexA === -1 时生效）
+  keyColsB: [],         // 组合键：表B参与配对的列（keyIndexB === -1 时生效）
+  comboOpen: false,     // 组合键面板：是否展开列勾选
+  ruleFilter: 'all',    // 智能核对：当前筛选的规则 id
+  rules: null,          // 智能核对结果
+  bookA: null,          // 导入的 Excel 工作簿（多工作表切换用）
+  bookB: null
 };
 
 var TAGS = { onlyA: '只在表A', onlyB: '只在表B', diff: '值不同', same: '一致', fuzzy: '近似' };
@@ -964,8 +1070,86 @@ var SAMPLE_B =
   'SO2026110122\tVIP1402\t2026-11-10\t108.00\t欢乐海岸店';
 
 /* ============================================================
-   读取一侧
+   业务表识别（库存变更 / 历史库存 / 汇付对账）与读取
    ============================================================ */
+var TYPE_LABELS = { invChange: '库存变更表', invHistory: '历史库存表', recon: '汇付对账表' };
+
+function normH(v){
+  return nfkc(String(v === null || v === undefined ? '' : v)).replace(/\s+/g, '').toLowerCase();
+}
+
+/* 看表头像哪种业务表；不像就返回空串（按普通两表处理） */
+function detectTypeFromHeader(header){
+  if (!header || !header.length) return '';
+  var hs = [];
+  for (var i = 0; i < header.length; i++) hs.push(normH(header[i]));
+  var has = function(re){
+    for (var k = 0; k < hs.length; k++) if (re.test(hs[k])) return true;
+    return false;
+  };
+  if (has(/平台订单号|系统支付单号/) && has(/交易金额/) && (has(/应到账金额/) || has(/服务费/))) return 'recon';
+  if (has(/商品编码/) && (has(/^变更后数量$/) || has(/^变更数量$/)) && has(/变更金额/) && has(/变更含税金额/)) return 'invChange';
+  if (has(/商品编码/) && has(/^数量$/) && (has(/单位成本/) || has(/库存价值/))) return 'invHistory';
+  return '';
+}
+
+/* 合计行：前 3 列里有「合计 / 总计 / 小计」 */
+function isTotalRow(row){
+  if (!row) return false;
+  for (var i = 0; i < Math.min(3, row.length); i++){
+    var s = normH(row[i]);
+    if (!s) continue;
+    if (/^(合计|总计|小计|total|sum|grandtotal)$/.test(s)) return true;
+  }
+  return false;
+}
+
+/* 按列名取列下标；names 可以是多个候选名 */
+function colIdx(side, names){
+  var info = state[side];
+  if (!info || !info.header) return -1;
+  var list = typeof names === 'string' ? [names] : names;
+  for (var n = 0; n < list.length; n++){
+    var want = normH(list[n]);
+    for (var i = 0; i < info.header.length; i++) if (normH(info.header[i]) === want) return i;
+  }
+  return -1;
+}
+function colIdxRe(side, re){
+  var info = state[side];
+  if (!info || !info.header) return -1;
+  for (var i = 0; i < info.header.length; i++) if (re.test(normH(info.header[i]))) return i;
+  return -1;
+}
+function cell(row, idx){
+  if (idx < 0 || !row) return '';
+  var v = row[idx];
+  return v === null || v === undefined ? '' : String(v).trim();
+}
+function rowNum(row, idx){
+  if (idx < 0 || !row) return null;
+  return parseNumber(row[idx]);
+}
+/* 组合对象名：仓库 / 商品编码 */
+function objOf(row, iWH, iCode){
+  var a = cell(row, iWH), b = cell(row, iCode);
+  return a && b ? a + ' / ' + b : (a || b);
+}
+/* 自适应小数的千分位格式：13 → 13；84.9057 → 84.9057；负数带符号 */
+function fmtAuto(n, maxDec){
+  if (n === null || n === undefined || !isFinite(n)) return '';
+  var md = (maxDec === undefined) ? 4 : maxDec;
+  var p = Math.pow(10, md);
+  var r = Math.round(n * p) / p;
+  var neg = r < 0;
+  r = Math.abs(r);
+  var s = r.toFixed(md);
+  if (md > 0) s = s.replace(/\.?0+$/, '');
+  var parts = s.split('.');
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return (neg ? '-' : '') + parts[0] + (parts[1] ? '.' + parts[1] : '');
+}
+
 function readSide(side){
   var ta = $('input' + side);
   var text = ta.value;
@@ -981,6 +1165,19 @@ function readSide(side){
   var header = hasHeader ? p.rows[0].slice() : null;
   var dataRows = hasHeader ? p.rows.slice(1) : p.rows;
   var lineNos = hasHeader ? p.lineNos.slice(1) : p.lineNos;
+  var type = hasHeader ? detectTypeFromHeader(header) : '';
+
+  /* 业务表表尾常有「合计」行：单独拿出来核对，不参与明细比对 */
+  var totalRows = [];
+  if (type && dataRows.length){
+    var kept = [], keptLines = [];
+    for (var ri = 0; ri < dataRows.length; ri++){
+      if (isTotalRow(dataRows[ri])) totalRows.push(dataRows[ri]);
+      else { kept.push(dataRows[ri]); keptLines.push(lineNos[ri]); }
+    }
+    dataRows = kept;
+    lineNos = keptLines;
+  }
 
   return {
     text: text,
@@ -990,7 +1187,9 @@ function readSide(side){
     width: p.width,
     delimiter: p.delimiter,
     totalLines: p.rows.length,
-    hasHeader: hasHeader
+    hasHeader: hasHeader,
+    type: type,
+    totalRows: totalRows
   };
 }
 
@@ -1213,8 +1412,8 @@ function renderMapChips(){
   if (!box) return;
   var A = state.A, B = state.B;
   if (!A || !B || !A.width || !B.width){ box.hidden = true; box.innerHTML = ''; return; }
-  var html = '<span class="mapchip key" title="比对键：用这一列把两张表的记录配成一对"><b>比对键</b>' +
-    esc(colNameOf('A', state.keyIndexA === -1 ? 0 : state.keyIndexA)) + ' ↔ ' + esc(colNameOf('B', state.keyIndexB === -1 ? 0 : state.keyIndexB)) + (state.keyIndexA === -1 ? '（前两列组合）' : '') + '</span>';
+  var html = '<span class="mapchip key" title="比对键：用这一列（或组合列）把两张表的记录配成一对"><b>比对键</b>' +
+    esc(keyLabelOf('A')) + ' ↔ ' + esc(keyLabelOf('B')) + ((state.keyIndexA === -1 || state.keyIndexB === -1) ? '（组合键）' : '') + '</span>';
   for (var i = 0; i < state.pairs.length; i++){
     var p = state.pairs[i];
     html += '<span class="mapchip" title="对照列 ' + (i + 1) + '：逐行比这两列的值是否一致"><b>#' + (i + 1) + '</b>' +
@@ -1272,6 +1471,7 @@ function rebuildColumnUI(){
     selB.innerHTML = '<option value="0">第 1 列</option>';
     state.pairs = [];
     rebuildPairs();
+    renderComboBox();
     return;
   }
 
@@ -1282,13 +1482,13 @@ function rebuildColumnUI(){
   if (wa >= 2){
     var oc = document.createElement('option');
     oc.value = '-1';
-    oc.textContent = '组合键：第1列 + 第2列';
+    oc.textContent = '自定义组合键…';
     selA.appendChild(oc);
   }
   if (wb >= 2){
     var oc2 = document.createElement('option');
     oc2.value = '-1';
-    oc2.textContent = '组合键：第1列 + 第2列';
+    oc2.textContent = '自定义组合键…';
     selB.appendChild(oc2);
   }
 
@@ -1301,23 +1501,50 @@ function rebuildColumnUI(){
   selB.value = String(state.keyIndexB);
 
   rebuildPairs();
+  renderComboBox();
 }
 
 /* ============================================================
    核心比对
    ============================================================ */
-function keyOf(row, ki){
-  if (ki === -1){
-    return normKey(row[0], state.ignoreCase) + '\u0001' + normKey(row[1], state.ignoreCase);
+/* 比对键列：单列返回 [ki]；组合键（ki === -1）返回勾选的多列（默认前两列，兼容老用法） */
+function keyColsOf(side, ki){
+  if (ki !== -1) return [ki];
+  var cols = (side === 'A') ? state.keyColsA : state.keyColsB;
+  var info = state[side];
+  var w = info ? info.width : 0;
+  var out = [];
+  if (cols && cols.length){
+    for (var i = 0; i < cols.length; i++){ var c = cols[i] | 0; if (c >= 0 && c < w) out.push(c); }
   }
-  return normKey(row[ki], state.ignoreCase);
+  if (!out.length && w >= 2) out = [0, 1];
+  else if (!out.length && w === 1) out = [0];
+  return out;
 }
 
-function buildIndex(rows, ki){
+function keyLabelOf(side){
+  var ki = side === 'A' ? state.keyIndexA : state.keyIndexB;
+  if (ki !== -1) return colNameOf(side, (ki === undefined || ki === null) ? 0 : ki);
+  var cols = keyColsOf(side, -1);
+  if (!cols.length) return '组合键';
+  var ns = [];
+  for (var i = 0; i < cols.length; i++) ns.push(colNameOf(side, cols[i]));
+  return ns.join(' + ');
+}
+
+function keyOf(row, ki, side){
+  var cols = keyColsOf(side, ki);
+  if (cols.length === 1) return normKey(row[cols[0]], state.ignoreCase);
+  var parts = [];
+  for (var i = 0; i < cols.length; i++) parts.push(normKey(row[cols[i]], state.ignoreCase));
+  return parts.join('\u0001');
+}
+
+function buildIndex(rows, ki, side){
   var map = new Map();
   for (var i = 0; i < rows.length; i++){
-    var k = keyOf(rows[i], ki);
-    if (!k || k === '\u0001') continue;
+    var k = keyOf(rows[i], ki, side);
+    if (!k || /^\u0001+$/.test(k)) continue;
     if (!map.has(k)) map.set(k, []);
     map.get(k).push(i);
   }
@@ -1397,10 +1624,12 @@ function analyze(){
 
   if (!A || !B || !A.rows.length || !B.rows.length){
     state.result = null;
+    computeRules();
     updateMatchUI();
     renderStats();
     renderWarnings();
     renderTable();
+    renderRules();
     return;
   }
 
@@ -1412,8 +1641,8 @@ function analyze(){
     if (pc.a >= 0 && pc.a < A.width && pc.b >= 0 && pc.b < B.width) pairs.push(pc);
   }
 
-  var idxA = buildIndex(A.rows, kiA);
-  var idxB = buildIndex(B.rows, kiB);
+  var idxA = buildIndex(A.rows, kiA, 'A');
+  var idxB = buildIndex(B.rows, kiB, 'B');
 
   var dupA = [], dupB = [];
   idxA.forEach(function(v, k){ if (v.length > 1) dupA.push({ key: k, count: v.length }); });
@@ -1486,7 +1715,7 @@ function analyze(){
     var type = pr.delta > 0 ? 'fuzzy' : (diffs.length ? 'diff' : 'same');
     items.push({
       type: type,
-      key: displayKey(A.rows[pr.ai], kiA),
+      key: displayKey(A.rows[pr.ai], kiA, 'A'),
       ai: pr.ai, bi: pr.bi, diffs: diffs, delta: pr.delta,
       dup: pr.dup
     });
@@ -1496,7 +1725,7 @@ function analyze(){
   for (m = 0; m < pendingA.length; m++){
     items.push({
       type: 'onlyA',
-      key: displayKey(A.rows[pendingA[m]], kiA),
+      key: displayKey(A.rows[pendingA[m]], kiA, 'A'),
       ai: pendingA[m], bi: -1, diffs: [], delta: 0, dup: false
     });
   }
@@ -1505,7 +1734,7 @@ function analyze(){
   for (m = 0; m < pendingB.length; m++){
     items.push({
       type: 'onlyB',
-      key: displayKey(B.rows[pendingB[m]], kiB),
+      key: displayKey(B.rows[pendingB[m]], kiB, 'B'),
       ai: -1, bi: pendingB[m], diffs: [], delta: 0, dup: false
     });
   }
@@ -1533,10 +1762,12 @@ function analyze(){
   };
   state.result.cost = Math.round((nowMs() - t0) * 10) / 10;
 
+  computeRules();
   updateMatchUI();
   renderStats();
   renderWarnings();
   renderTable();
+  renderRules();
   scheduleSaveDraft();
 }
 
@@ -1548,9 +1779,14 @@ function updateMatchUI(){
   $('tolField').hidden = !(timeLike && state.matchMode === 'fuzzy');
 }
 
-function displayKey(row, ki){
-  if (ki === -1) return stripNoise(row[0] || '') + ' + ' + stripNoise(row[1] || '');
-  return stripNoise(row[ki] === undefined ? '' : row[ki]);
+function displayKey(row, ki, side){
+  var cols = keyColsOf(side, ki);
+  var out = [];
+  for (var i = 0; i < cols.length; i++){
+    var v = row[cols[i]];
+    out.push(stripNoise(v === undefined || v === null ? '' : v));
+  }
+  return out.join(' + ');
 }
 
 /* ============================================================
@@ -1753,7 +1989,7 @@ function renderTable(){
             (it.dup ? '<span class="dup" title="该键在表中出现多次">重复</span>' : '') + '</td>';
 
     if (it.type === 'fuzzy' && it.bi >= 0){
-      var bKey = displayKey(state.B.rows[it.bi], state.keyIndexB);
+      var bKey = displayKey(state.B.rows[it.bi], state.keyIndexB, 'B');
       html += '<td class="key"><span class="was">' + markDiff(it.key, bKey) + '</span><span class="arw">→</span><span class="pnow">' + markDiff(bKey, it.key) + '</span></td>';
     } else {
       html += '<td class="key">' + esc(it.key) + '</td>';
@@ -2495,7 +2731,7 @@ function buildMatrix(){
     var typeText = it.type === 'fuzzy' ? ('近似 ' + it.delta + 's') : TAGS[it.type];
     var keyCell = it.key;
     if (it.type === 'fuzzy' && it.bi >= 0){
-      keyCell = it.key + ' -> ' + displayKey(state.B.rows[it.bi], state.keyIndexB);
+      keyCell = it.key + ' -> ' + displayKey(state.B.rows[it.bi], state.keyIndexB, 'B');
     }
     var line = [typeText, keyCell];
     for (var a = 0; a < pairs.length; a++) line.push(it.ai >= 0 ? cellValue('A', it.ai, pairs[a].a) : '');
@@ -2652,6 +2888,726 @@ function toast(msg, bad){
 }
 
 /* ============================================================
+   智能核对：库存表 / 对账表 差异点（单表体检 + 库存两表核对）
+   ============================================================ */
+var RULE_META = {
+  totalRow:    { label: '合计行不符', sev: 'red' },
+  qty:         { label: '数量不一致', sev: 'red' },
+  onlyChange:  { label: '只在变更表', sev: 'blue' },
+  onlyHistory: { label: '只在历史库存', sev: 'blue' },
+  costMissing: { label: '成本缺失', sev: 'amber' },
+  valueNoCost: { label: '有值无成本', sev: 'red' },
+  valueBad:    { label: '库存价值算错', sev: 'red' },
+  negative:    { label: '负数异常', sev: 'amber' },
+  dupKey:      { label: '重复记录', sev: 'amber' },
+  taxBase:     { label: '含税金额勾稽', sev: 'red' },
+  taxRate:     { label: '税率与税费不符', sev: 'amber' },
+  qtyFlow:     { label: '行内数量勾稽', sev: 'red' },
+  unrec:       { label: '未对账', sev: 'red' },
+  amtCheck:    { label: '金额勾稽', sev: 'red' },
+  dupNo:       { label: '重复单号', sev: 'amber' }
+};
+var RULE_ORDER = ['totalRow', 'qty', 'onlyChange', 'onlyHistory', 'costMissing', 'valueNoCost', 'valueBad', 'negative', 'dupKey', 'taxBase', 'taxRate', 'qtyFlow', 'unrec', 'amtCheck', 'dupNo'];
+
+function computeRules(){
+  var res = { types: [], checks: [], rows: [], notes: [], byRule: {}, total: 0 };
+  state.rules = res;
+  var tA = state.A ? state.A.type : '', tB = state.B ? state.B.type : '';
+  if (tA) res.types.push({ side: 'A', type: tA, label: TYPE_LABELS[tA] || tA });
+  if (tB) res.types.push({ side: 'B', type: tB, label: TYPE_LABELS[tB] || tB });
+  if (!res.types.length){ state.ruleFilter = 'all'; return; }
+
+  function add(rule, obj, name, detail, v1, v2, diff, extra, side){
+    var m = RULE_META[rule] || { label: rule, sev: 'amber' };
+    res.rows.push({
+      rule: rule, label: m.label, sev: m.sev,
+      obj: obj === null || obj === undefined ? '' : String(obj),
+      name: name === null || name === undefined ? '' : String(name),
+      detail: detail || '',
+      v1: (v1 === null || v1 === undefined) ? '' : String(v1),
+      v2: (v2 === null || v2 === undefined) ? '' : String(v2),
+      diff: (diff === null || diff === undefined) ? '' : String(diff),
+      extra: extra || '',
+      side: side || ''
+    });
+  }
+  function check(id, n, okText){
+    res.checks.push({ id: id, label: (RULE_META[id] || {}).label || id, n: n, ok: okText || '' });
+  }
+
+  if (tA) rulesForSide('A', state.A, res, add, check);
+  if (tB) rulesForSide('B', state.B, res, add, check);
+
+  var chSide = tA === 'invChange' ? 'A' : (tB === 'invChange' ? 'B' : '');
+  var hiSide = tA === 'invHistory' ? 'A' : (tB === 'invHistory' ? 'B' : '');
+  if (chSide && hiSide){
+    rulesStockPair(chSide, hiSide, res, add, check);
+    /* 库存两表 + 仍在用组合键：变更表一个商品多条流水，普通逐行比对没有意义，只展示智能核对结果 */
+    res.hideDiff = (state.keyIndexA === -1 && state.keyIndexB === -1);
+  }
+
+  for (var i = 0; i < res.rows.length; i++){
+    var rr = res.rows[i].rule;
+    res.byRule[rr] = (res.byRule[rr] || 0) + 1;
+  }
+  res.rows.sort(function(x, y){
+    var ox = RULE_ORDER.indexOf(x.rule), oy = RULE_ORDER.indexOf(y.rule);
+    if (ox !== oy) return ox - oy;
+    if (x.obj !== y.obj) return x.obj < y.obj ? -1 : 1;
+    return 0;
+  });
+  res.total = res.rows.length;
+  if (state.ruleFilter !== 'all' && !res.byRule[state.ruleFilter]) state.ruleFilter = 'all';
+}
+
+function rulesForSide(side, info, res, add, check){
+  if (info.type === 'invChange') rulesChange(side, info, res, add, check);
+  else if (info.type === 'invHistory') rulesHistory(side, info, res, add, check);
+  else if (info.type === 'recon') rulesRecon(side, info, res, add, check);
+  rulesTotal(side, info, res, add, check);
+}
+
+/* 合计行：不参与明细，只核对「合计行数值 = 明细逐行相加」 */
+function rulesTotal(side, info, res, add, check){
+  var trs = info.totalRows || [];
+  var tag = '表' + side + ' ' + (TYPE_LABELS[info.type] || '');
+  if (!trs.length){
+    res.notes.push(tag + '：未发现合计行，按明细全量核对');
+    return;
+  }
+  res.notes.push(tag + '：表尾合计行 ' + trs.length + ' 行已剔除，不参与明细比对');
+  var hdr = info.header || [];
+  var n = info.rows.length;
+  var bad = 0, okNames = [];
+  for (var t = 0; t < trs.length; t++){
+    var tr = trs[t];
+    for (var i = 0; i < info.width; i++){
+      var tv = parseNumber(tr[i]);
+      if (tv === null) continue;
+      var sum = 0, cnt = 0;
+      for (var r = 0; r < n; r++){
+        var v = parseNumber(info.rows[r][i]);
+        if (v !== null){ sum += v; cnt++; }
+      }
+      if (!n || cnt < n * 0.5) continue;
+      var nm = cell(hdr, i) || ('第' + (i + 1) + '列');
+      var d = tv - sum;
+      if (Math.abs(d) > 0.011){
+        bad++;
+        add('totalRow', '表' + side + ' 合计行', nm,
+          '合计行「' + nm + '」= ' + fmtAuto(tv) + '，明细逐行相加 = ' + fmtAuto(sum) + '，相差 ' + fmtAuto(d),
+          fmtAuto(tv), fmtAuto(sum), fmtAuto(d), '合计行已剔除，不参与明细比对', side);
+      } else if (Math.abs(tv) > 0.000001){
+        okNames.push(nm);
+      }
+    }
+  }
+  if (!bad){
+    check('totalRow', 0, tag + ' 合计行与明细合计一致' + (okNames.length ? '（' + okNames.join('、') + '）' : ''));
+  } else {
+    check('totalRow', bad, '');
+  }
+}
+
+/* 库存变更表：价税勾稽 + 税率税费 + 行内数量勾稽 */
+function rulesChange(side, info, res, add, check){
+  var iWH = colIdx(side, '仓库'), iCode = colIdx(side, '商品编码'), iName = colIdx(side, '商品名称');
+  var iAmt = colIdx(side, '变更金额'), iAmtT = colIdx(side, '变更含税金额');
+  var iRate = colIdx(side, '税率'), iFee = colIdx(side, '税费');
+  var iAfter = colIdx(side, '变更后数量'), iBefore = colIdx(side, '原数量'), iChg = colIdx(side, '变更数量');
+  var iType = colIdx(side, '变更类型'), iTime = colIdx(side, '变更时间'), iBill = colIdx(side, '单号'), iPeriod = colIdx(side, '账期');
+  var nBase = 0, nRate = 0, nFlow = 0, total = info.rows.length;
+  for (var r = 0; r < total; r++){
+    var row = info.rows[r];
+    var obj = objOf(row, iWH, iCode), nm = cell(row, iName);
+    var exParts = [];
+    var ct = cell(row, iType); if (ct) exParts.push(ct);
+    var tm = cell(row, iTime); if (tm) exParts.push(tm);
+    var pd = cell(row, iPeriod); if (pd) exParts.push('账期 ' + pd);
+    var bl = cell(row, iBill); if (bl) exParts.push('单号 ' + bl);
+    var ex = exParts.join(' · ');
+
+    var a = rowNum(row, iAmt), ta = rowNum(row, iAmtT), fee = rowNum(row, iFee), rate = rowNum(row, iRate);
+    if (a !== null && ta !== null && fee !== null){
+      var calc = a + fee, d = ta - calc;
+      if (Math.abs(d) > 0.02){
+        nBase++;
+        add('taxBase', obj, nm, '变更含税金额 ' + fmtAuto(ta) + ' ≠ 变更金额 ' + fmtAuto(a) + ' + 税费 ' + fmtAuto(fee) + '（差 ' + fmtAuto(d) + '）',
+          fmtAuto(ta), fmtAuto(calc), fmtAuto(d), ex, side);
+      }
+    }
+    if (a !== null && fee !== null && rate !== null && Math.abs(a) > 1e-9){
+      var should = a * rate / 100, d2 = fee - should;
+      if (Math.abs(d2) > Math.max(0.05, Math.abs(a) * 0.0005)){
+        nRate++;
+        var implied = fee / a * 100;
+        add('taxRate', obj, nm, '税率填 ' + fmtAuto(rate) + '% 应计税 ' + fmtAuto(should) + '，实际税费 ' + fmtAuto(fee) + '（折合 ' + fmtAuto(implied, 2) + '%）',
+          fmtAuto(fee), fmtAuto(should), fmtAuto(-d2), ex, side);
+      }
+    }
+    var b = rowNum(row, iBefore), c = rowNum(row, iChg), af = rowNum(row, iAfter);
+    if (b !== null && c !== null && af !== null && Math.abs(b + c - af) > 0.005){
+      nFlow++;
+      add('qtyFlow', obj, nm, '原数量 ' + fmtAuto(b) + ' + 变更数量 ' + fmtAuto(c) + ' ≠ 变更后数量 ' + fmtAuto(af),
+        fmtAuto(af), fmtAuto(b + c), fmtAuto(af - (b + c)), ex, side);
+    }
+  }
+  var tag = '表' + side + ' 库存变更表（' + total + ' 行）';
+  check('taxBase', nBase, tag + ' 含税金额 = 不含税金额 + 税费：全部一致');
+  check('taxRate', nRate, tag + ' 税费 = 不含税金额 × 税率：全部一致');
+  check('qtyFlow', nFlow, tag + ' 原数量 + 变更数量 = 变更后数量：全部一致');
+}
+
+/* 历史库存表：成本缺失 / 有值无成本 / 价值算错 / 负数 / 重复记录 */
+function rulesHistory(side, info, res, add, check){
+  var iWH = colIdx(side, '仓库'), iCode = colIdx(side, '商品编码'), iName = colIdx(side, '商品名称');
+  var iQty = colIdx(side, '数量'), iCost = colIdx(side, '单位成本'), iVal = colIdx(side, '库存价值');
+  var iPeriod = colIdx(side, '最后变更账期');
+  var nMissing = 0, nNoCost = 0, nBad = 0, nNeg = 0, total = info.rows.length;
+  var keyCount = {};
+  for (var r = 0; r < total; r++){
+    var row = info.rows[r];
+    var obj = objOf(row, iWH, iCode), nm = cell(row, iName);
+    var qty = rowNum(row, iQty), cost = rowNum(row, iCost), val = rowNum(row, iVal);
+    var ex = cell(row, iPeriod) ? ('最后变更账期 ' + cell(row, iPeriod)) : '';
+
+    if (qty !== null && qty > 0 && (cost === null || cost === 0)){
+      nMissing++;
+      add('costMissing', obj, nm, '数量 ' + fmtAuto(qty) + '，但单位成本' + (cost === null ? '为空' : '为 0') + '，库存价值显示 ' + fmtAuto(val === null ? 0 : val),
+        fmtAuto(qty), cost === null ? '（空）' : fmtAuto(cost), '', ex, side);
+    }
+    if (val !== null && val > 0 && (cost === null || cost === 0)){
+      nNoCost++;
+      add('valueNoCost', obj, nm, '库存价值 ' + fmtAuto(val) + '，但单位成本' + (cost === null ? '为空' : '为 0'),
+        fmtAuto(val), cost === null ? '（空）' : fmtAuto(cost), '', ex, side);
+    }
+    if (qty !== null && cost !== null && val !== null && qty > 0 && cost > 0){
+      var calc = qty * cost, d = val - calc;
+      if (Math.abs(d) > Math.max(1, Math.abs(val) * 0.001)){
+        nBad++;
+        add('valueBad', obj, nm, '数量 ' + fmtAuto(qty) + ' × 单位成本 ' + fmtAuto(cost) + ' = ' + fmtAuto(calc) + '，但库存价值填 ' + fmtAuto(val) + '（差 ' + fmtAuto(d) + '）',
+          fmtAuto(val), fmtAuto(calc), fmtAuto(d), ex, side);
+      }
+    }
+    var negs = [];
+    if (qty !== null && qty < 0) negs.push('数量 ' + fmtAuto(qty));
+    if (cost !== null && cost < 0) negs.push('单位成本 ' + fmtAuto(cost));
+    if (val !== null && val < 0) negs.push('库存价值 ' + fmtAuto(val));
+    if (negs.length){
+      nNeg++;
+      add('negative', obj, nm, '负数异常：' + negs.join('、'), qty === null ? '' : fmtAuto(qty), val === null ? '' : fmtAuto(val), '', ex, side);
+    }
+    var k = normKey(cell(row, iWH), true) + '\u0001' + normKey(cell(row, iCode), true);
+    if (k !== '\u0001'){
+      if (!keyCount[k]) keyCount[k] = { n: 0, obj: obj, nm: nm };
+      keyCount[k].n++;
+    }
+  }
+  var nDup = 0;
+  for (var kk in keyCount){
+    if (!Object.prototype.hasOwnProperty.call(keyCount, kk)) continue;
+    if (keyCount[kk].n > 1){
+      nDup++;
+      add('dupKey', keyCount[kk].obj, keyCount[kk].nm, '仓库 + 商品编码 在表中重复出现 ' + keyCount[kk].n + ' 次', keyCount[kk].n, '', '', '同一商品有多条库存记录，核对时注意区分', side);
+    }
+  }
+  var tag = '表' + side + ' 历史库存表（' + total + ' 行）';
+  check('costMissing', nMissing, tag + ' 数量>0 的商品都有单位成本');
+  check('valueNoCost', nNoCost, tag + ' 不存在「有库存价值却无单位成本」');
+  check('valueBad', nBad, tag + ' 库存价值 = 数量 × 单位成本：全部一致');
+  check('negative', nNeg, tag + ' 不存在负数数量 / 成本 / 价值');
+  check('dupKey', nDup, tag + ' 仓库 + 商品编码 无重复');
+}
+
+/* 汇付对账表：未对账 + 金额勾稽 + 重复单号 */
+function rulesRecon(side, info, res, add, check){
+  var iSt = colIdx(side, '状态'), iAuto = colIdx(side, '自动对账');
+  var iPlat = colIdx(side, '平台订单号'), iSys = colIdx(side, '系统支付单号');
+  var iOrd = colIdx(side, ['订单编号/支付单号', '订单编号', '支付单号']);
+  var iAmt = colIdx(side, '交易金额'), iFee = colIdx(side, '服务费'), iShould = colIdx(side, '应到账金额');
+  var iSysAmt = colIdx(side, '系统交易金额'), iTime = colIdx(side, '订单时间'), iRemark = colIdx(side, '备注');
+  var nUn = 0, nAmt = 0, nDup = 0, total = info.rows.length;
+  var reasons = {};
+  for (var r = 0; r < total; r++){
+    var row = info.rows[r];
+    var plat = cell(row, iPlat), sys = cell(row, iSys);
+    var st = cell(row, iSt), reason = cell(row, iAuto), tm = cell(row, iTime);
+    var okSt = /^(已对账|已核销|对账成功|已匹配|成功|一致|已平账|已完成)$/.test(normH(st));
+    var okRe = !reason || /^(已对账|一致|正常|无|成功|已核销|已匹配)$/.test(normH(reason));
+    if (!(okSt && okRe)){
+      nUn++;
+      var rk = reason || ('状态：' + (st || '空'));
+      reasons[rk] = (reasons[rk] || 0) + 1;
+      add('unrec', plat || ('第 ' + (r + 1) + ' 行'), sys,
+        '状态「' + (st || '空') + '」' + (reason ? '，自动对账原因「' + reason + '」' : '') + (cell(row, iRemark) ? '，备注：' + cell(row, iRemark) : ''),
+        fmtAuto(rowNum(row, iAmt)), fmtAuto(rowNum(row, iShould)), '', tm ? ('订单时间 ' + tm) : '', side);
+    }
+    var amt = rowNum(row, iAmt), fee = rowNum(row, iFee), should = rowNum(row, iShould);
+    if (amt !== null && fee !== null && should !== null){
+      var calc = amt + fee, d = should - calc;
+      if (Math.abs(d) > 0.005){
+        nAmt++;
+        add('amtCheck', plat || ('第 ' + (r + 1) + ' 行'), sys,
+          '交易金额 ' + fmtAuto(amt) + ' + 服务费 ' + fmtAuto(fee) + ' = ' + fmtAuto(calc) + '，但应到账金额填 ' + fmtAuto(should) + '（差 ' + fmtAuto(d) + '）',
+          fmtAuto(should), fmtAuto(calc), fmtAuto(d), tm ? ('订单时间 ' + tm) : '', side);
+      }
+    }
+    var sysAmt = rowNum(row, iSysAmt);
+    if (sysAmt !== null && amt !== null && Math.abs(sysAmt - amt) > 0.005){
+      nAmt++;
+      add('amtCheck', plat || ('第 ' + (r + 1) + ' 行'), sys,
+        '系统交易金额 ' + fmtAuto(sysAmt) + ' ≠ 交易金额 ' + fmtAuto(amt),
+        fmtAuto(sysAmt), fmtAuto(amt), fmtAuto(sysAmt - amt), tm ? ('订单时间 ' + tm) : '', side);
+    }
+  }
+
+  var dupCols = [[iPlat, '平台订单号'], [iSys, '系统支付单号'], [iOrd, '订单编号/支付单号']];
+  var seenCols = {}, reportedDup = {};
+  for (var dci = 0; dci < dupCols.length; dci++){
+    var ci = dupCols[dci][0];
+    if (ci < 0 || seenCols[ci]) continue;
+    seenCols[ci] = 1;
+    var map = {};
+    for (var r2 = 0; r2 < total; r2++){
+      var vv = cell(info.rows[r2], ci);
+      if (!vv) continue;
+      var kk = normKey(vv, true);
+      if (!map[kk]) map[kk] = { v: vv, list: [] };
+      map[kk].list.push(r2);
+    }
+    for (var mk in map){
+      if (!Object.prototype.hasOwnProperty.call(map, mk)) continue;
+      var g = map[mk];
+      if (g.list.length > 1){
+        if (reportedDup[mk]) continue;
+        reportedDup[mk] = 1;
+        nDup++;
+        var parts = [];
+        for (var q = 0; q < g.list.length; q++){
+          var rr = info.rows[g.list[q]];
+          parts.push((cell(rr, iPlat) || ('第' + (g.list[q] + 2) + '行')) + '（' + fmtAuto(rowNum(rr, iAmt)) + ' / ' + cell(rr, iTime) + '）');
+        }
+        add('dupNo', g.v, '', '「' + dupCols[dci][1] + '」相同出现 ' + g.list.length + ' 次：' + parts.join('；'),
+          g.list.length, '', '', '同一单号对应多条流水，请确认是否重复入账或退款冲正', side);
+      }
+    }
+  }
+
+  var tag = '表' + side + ' 汇付对账表（' + total + ' 条明细）';
+  var rs = [];
+  for (var rk2 in reasons){ if (Object.prototype.hasOwnProperty.call(reasons, rk2)) rs.push(rk2 + ' × ' + reasons[rk2]); }
+  if (nUn) res.notes.push(tag + ' 未对账原因分布：' + rs.join('、'));
+  check('unrec', nUn, tag + ' 全部为已对账状态');
+  check('amtCheck', nAmt, tag + ' 交易金额 + 服务费 = 应到账金额：全部一致');
+  check('dupNo', nDup, tag + ' 平台订单号 / 系统支付单号 / 订单编号 无重复');
+}
+
+/* 库存两表核对：变更表取每个商品最新一条，与历史库存比数量，并找单边记录 */
+function rulesStockPair(chSide, hiSide, res, add, check){
+  var C = state[chSide], H = state[hiSide];
+  var cWH = colIdx(chSide, '仓库'), cCode = colIdx(chSide, '商品编码'), cName = colIdx(chSide, '商品名称');
+  var cAfter = colIdx(chSide, '变更后数量'), cTime = colIdx(chSide, '变更时间');
+  var cType = colIdx(chSide, '变更类型'), cPeriod = colIdx(chSide, '账期'), cBill = colIdx(chSide, '单号');
+  var hWH = colIdx(hiSide, '仓库'), hCode = colIdx(hiSide, '商品编码'), hName = colIdx(hiSide, '商品名称');
+  var hQty = colIdx(hiSide, '数量'), hVal = colIdx(hiSide, '库存价值'), hPeriod = colIdx(hiSide, '最后变更账期');
+
+  var latest = new Map();
+  for (var i = 0; i < C.rows.length; i++){
+    var r = C.rows[i];
+    var k = normKey(cell(r, cWH), true) + '\u0001' + normKey(cell(r, cCode), true);
+    if (k === '\u0001') continue;
+    var t = cell(r, cTime);
+    var prev = latest.get(k);
+    if (!prev || t > prev.t || (t === prev.t && i > prev.i)) latest.set(k, { t: t, i: i, row: r });
+  }
+  var hmap = new Map();
+  for (var j = 0; j < H.rows.length; j++){
+    var hr = H.rows[j];
+    var hk = normKey(cell(hr, hWH), true) + '\u0001' + normKey(cell(hr, hCode), true);
+    if (hk === '\u0001') continue;
+    if (!hmap.has(hk)) hmap.set(hk, { i: j, row: hr });
+  }
+
+  var nQty = 0, nOnlyC = 0, nOnlyH = 0;
+
+  latest.forEach(function(cv, k){
+    var hm = hmap.get(k);
+    if (!hm){
+      nOnlyC++;
+      var cr = cv.row;
+      add('onlyChange', objOf(cr, cWH, cCode), cell(cr, cName), '变更表有记录，历史库存里找不到这个「仓库 + 商品编码」',
+        fmtAuto(rowNum(cr, cAfter)), '—', '',
+        [cell(cr, cType), cell(cr, cTime)].filter(function(x){ return !!x; }).join(' · '), chSide);
+      return;
+    }
+    var hrow = hm.row;
+    var cq = rowNum(cv.row, cAfter), hq = rowNum(hrow, hQty);
+    var obj = objOf(hrow, hWH, hCode) || objOf(cv.row, cWH, cCode);
+    var nm = cell(hrow, hName) || cell(cv.row, cName);
+    var exParts = [];
+    if (cell(cv.row, cTime)) exParts.push(cell(cv.row, cTime));
+    if (cell(cv.row, cType)) exParts.push(cell(cv.row, cType));
+    if (cell(cv.row, cPeriod)) exParts.push('账期 ' + cell(cv.row, cPeriod));
+    if (cell(cv.row, cBill)) exParts.push('单号 ' + cell(cv.row, cBill));
+    var ex = exParts.join(' · ');
+    if (cq === null || hq === null){
+      nQty++;
+      add('qty', obj, nm, '数量缺失：变更表最新「变更后数量」=' + (cq === null ? '空' : fmtAuto(cq)) + '，历史库存「数量」=' + (hq === null ? '空' : fmtAuto(hq)),
+        cq === null ? '（空）' : fmtAuto(cq), hq === null ? '（空）' : fmtAuto(hq), '', ex, chSide);
+    } else if (Math.abs(cq - hq) > 0.005){
+      nQty++;
+      var d = cq - hq;
+      add('qty', obj, nm, '变更表最新「变更后数量」' + fmtAuto(cq) + ' ≠ 历史库存「数量」' + fmtAuto(hq) + '（差 ' + (d > 0 ? '+' : '') + fmtAuto(d) + '）',
+        fmtAuto(cq), fmtAuto(hq), (d > 0 ? '+' : '') + fmtAuto(d), ex, chSide);
+    }
+  });
+
+  hmap.forEach(function(hm, k){
+    if (latest.has(k)) return;
+    nOnlyH++;
+    var hr = hm.row;
+    add('onlyHistory', objOf(hr, hWH, hCode), cell(hr, hName), '历史库存在册，但变更表里没有任何变更记录',
+      '—', fmtAuto(rowNum(hr, hQty)), '', '库存价值 ' + fmtAuto(rowNum(hr, hVal) || 0) + (cell(hr, hPeriod) ? ' · 最后变更账期 ' + cell(hr, hPeriod) : ''), hiSide);
+  });
+
+  res.notes.push('库存两表核对：变更表按「仓库 + 商品编码」取最新一条（按变更时间）与历史库存比对，两边都有 ' + (latest.size - nOnlyC) + ' 个商品');
+  check('qty', nQty, '库存数量核对：两边都有的商品，最新「变更后数量」与历史库存「数量」全部一致');
+  check('onlyChange', nOnlyC, '没有「只在变更表、历史库存没有」的商品');
+  check('onlyHistory', nOnlyH, '没有「只在历史库存、变更表没有」的商品');
+}
+
+function rulesFiltered(){
+  var res = state.rules;
+  if (!res) return [];
+  if (state.ruleFilter === 'all') return res.rows;
+  return res.rows.filter(function(r){ return r.rule === state.ruleFilter; });
+}
+
+var RULE_HEADERS = ['类型', '对象', '关联信息', '差异说明', '值1', '值2', '差额', '备注'];
+
+function buildRulesTSV(){
+  var list = rulesFiltered();
+  if (!list.length) return '';
+  var lines = [RULE_HEADERS.join('\t')];
+  for (var i = 0; i < list.length; i++){
+    var r = list[i];
+    lines.push([r.label, r.obj, r.name, r.detail, r.v1, r.v2, r.diff, r.extra].map(function(v){
+      return String(v === null || v === undefined ? '' : v).replace(/[\t\r\n]+/g, ' ');
+    }).join('\t'));
+  }
+  return lines.join('\r\n');
+}
+
+function buildRulesCSV(){
+  var list = rulesFiltered();
+  if (!list.length) return '';
+  function cc(s){
+    s = String(s === null || s === undefined ? '' : s);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  var lines = [RULE_HEADERS.join(',')];
+  for (var i = 0; i < list.length; i++){
+    var r = list[i];
+    lines.push([r.label, r.obj, r.name, r.detail, r.v1, r.v2, r.diff, r.extra].map(cc).join(','));
+  }
+  return '\uFEFF' + lines.join('\r\n');
+}
+
+function renderRules(){
+  var card = $('rulesCard');
+  if (!card) return;
+  var res = state.rules;
+  if (!res || !res.types.length){
+    card.hidden = true;
+    document.body.classList.remove('rules-only');
+    return;
+  }
+  card.hidden = false;
+  document.body.classList.toggle('rules-only', (!state.result || !!res.hideDiff));
+
+  var sub = res.types.map(function(t){ return '表' + t.side + '：' + t.label; }).join(' · ');
+  $('rulesSub').textContent = sub + (res.total ? ' · 发现 ' + res.total + ' 个差异点' : ' · 未发现差异点');
+
+  var chips = '<button type="button" class="rchip' + (state.ruleFilter === 'all' ? ' on' : '') + '" data-rule="all">全部 <b>' + res.total + '</b></button>';
+  for (var oi = 0; oi < RULE_ORDER.length; oi++){
+    var id = RULE_ORDER[oi];
+    var n = res.byRule[id] || 0;
+    if (!n) continue;
+    var m = RULE_META[id] || { label: id, sev: 'amber' };
+    chips += '<button type="button" class="rchip sev-' + m.sev + (state.ruleFilter === id ? ' on' : '') + '" data-rule="' + id + '"><span class="dot"></span>' + esc(m.label) + ' <b>' + n + '</b></button>';
+  }
+  $('ruleChips').innerHTML = chips;
+
+  var okHtml = '';
+  var notes = res.notes || [];
+  for (var i = 0; i < notes.length; i++) okHtml += '<div class="infoline">' + esc(notes[i]) + '</div>';
+  for (var j = 0; j < res.checks.length; j++){
+    var ck = res.checks[j];
+    if (ck.n === 0 && ck.ok) okHtml += '<div class="okline">' + esc(ck.ok) + '</div>';
+  }
+  $('rulesOk').innerHTML = okHtml;
+
+  var list = rulesFiltered();
+  var wrap = $('rulesWrap'), foot = $('rulesFoot');
+  if (!list.length){
+    wrap.innerHTML = state.ruleFilter === 'all'
+      ? '<div class="rules-empty"><b>未发现差异点 ✓</b>已执行的核对项全部通过，详见上方说明</div>'
+      : '<div class="rules-empty"><b>这一类没有差异点 ✓</b>换个类型查看，或点「全部」</div>';
+    foot.innerHTML = '';
+    return;
+  }
+  var CAP = 500;
+  var shown = list.slice(0, CAP);
+  var html = '<table class="rtab"><thead><tr>' +
+    '<th>类型</th><th>对象</th><th>关联信息</th><th>差异说明</th>' +
+    '<th style="text-align:right">值1</th><th style="text-align:right">值2</th><th style="text-align:right">差额</th><th>备注</th>' +
+    '</tr></thead><tbody>';
+  for (var r = 0; r < shown.length; r++){
+    var it = shown[r];
+    html += '<tr>' +
+      '<td><span class="rtag sev-' + it.sev + '">' + esc(it.label) + '</span></td>' +
+      '<td class="obj" title="' + esc(it.obj) + '">' + esc(it.obj) + '</td>' +
+      '<td class="name" title="' + esc(it.name) + '">' + esc(it.name) + '</td>' +
+      '<td class="detail">' + esc(it.detail) + '</td>' +
+      '<td class="num">' + esc(it.v1) + '</td>' +
+      '<td class="num">' + esc(it.v2) + '</td>' +
+      '<td class="num">' + esc(it.diff) + '</td>' +
+      '<td class="extra">' + esc(it.extra) + '</td>' +
+      '</tr>';
+  }
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+
+  var ft = state.ruleFilter === 'all' ? '共 ' + list.length + ' 条差异点' : '「' + (RULE_META[state.ruleFilter] || {}).label + '」共 ' + list.length + ' 条';
+  if (list.length > CAP) ft += ' · 页面只显示前 ' + CAP + ' 条，复制 / 导出 CSV 包含全部 ' + list.length + ' 条';
+  ft += ' · 差异点规则按列名自动识别，结果仅供参考';
+  foot.innerHTML = '<span>' + esc(ft) + '</span>';
+}
+
+/* 识别到「库存变更表 + 历史库存表」时，自动配好：组合键 仓库+商品编码，对照列 变更后数量 ↔ 数量 */
+function applyStockPreset(){
+  var tA = state.A ? state.A.type : '', tB = state.B ? state.B.type : '';
+  var chS = tA === 'invChange' ? 'A' : (tB === 'invChange' ? 'B' : '');
+  var hiS = tA === 'invHistory' ? 'A' : (tB === 'invHistory' ? 'B' : '');
+  if (!chS || !hiS) return false;
+  var chWH = colIdx(chS, '仓库'), chCode = colIdx(chS, '商品编码');
+  var hiWH = colIdx(hiS, '仓库'), hiCode = colIdx(hiS, '商品编码');
+  if (chWH < 0 || chCode < 0 || hiWH < 0 || hiCode < 0) return false;
+  state.keyIndexA = -1;
+  state.keyIndexB = -1;
+  state.linkKey = false;
+  if (chS === 'A'){
+    state.keyColsA = [chWH, chCode];
+    state.keyColsB = [hiWH, hiCode];
+  } else {
+    state.keyColsB = [chWH, chCode];
+    state.keyColsA = [hiWH, hiCode];
+  }
+  var chAfter = colIdx(chS, '变更后数量'), hiQty = colIdx(hiS, '数量');
+  if (chAfter >= 0 && hiQty >= 0){
+    state.pairs = chS === 'A' ? [{ a: chAfter, b: hiQty, sum: false }] : [{ a: hiQty, b: chAfter, sum: false }];
+  }
+  setPairStatus('✓ 已识别为库存表：自动用「仓库 + 商品编码」组合键，比对「变更后数量 ↔ 数量」');
+  return true;
+}
+
+/* ---------- 组合键面板 ---------- */
+function renderComboBox(){
+  var box = $('comboBox');
+  if (!box) return;
+  var A = state.A, B = state.B;
+  var showA = state.keyIndexA === -1 && !!(A && A.width);
+  var showB = state.keyIndexB === -1 && !!(B && B.width);
+  if (!showA && !showB){ box.hidden = true; return; }
+  box.hidden = false;
+  var sumEl = $('comboSummary'), colsEl = $('comboCols'), editBtn = $('btnComboEdit');
+  if (sumEl){
+    var sA = showA ? keyLabelOf('A') : '（未用组合键）';
+    var sB = showB ? keyLabelOf('B') : '（未用组合键）';
+    sumEl.textContent = '组合键：表A「' + sA + '」↔ 表B「' + sB + '」';
+  }
+  if (colsEl) colsEl.hidden = !state.comboOpen;
+  if (editBtn) editBtn.textContent = state.comboOpen ? '收起' : '修改组合键';
+  [['A', showA], ['B', showB]].forEach(function(pair){
+    var side = pair[0], show = pair[1];
+    var el = $('combo' + side);
+    if (!el) return;
+    var info = state[side];
+    if (!show || !info){ el.innerHTML = '<span class="combo-lbl">表' + side + ' 未启用组合键</span>'; return; }
+    var cols = keyColsOf(side, -1);
+    if (side === 'A') state.keyColsA = cols.slice(); else state.keyColsB = cols.slice();
+    var h = '<span class="combo-lbl">表' + side + '：</span>';
+    for (var i = 0; i < info.width; i++){
+      var on = cols.indexOf(i) >= 0;
+      h += '<button type="button" class="combo-chip' + (on ? ' on' : '') + '" data-side="' + side + '" data-col="' + i + '" aria-pressed="' + on + '" title="' + esc(colLabel(side, i)) + '">' + esc(colNameOf(side, i)) + '</button>';
+    }
+    el.innerHTML = h;
+  });
+}
+
+function comboAutoPair(){
+  if (!state.A || !state.B || !state.A.width || !state.B.width){ toast('先把两张表都填上', true); return; }
+  var colsA = keyColsOf('A', -1), outB = [], used = {};
+  for (var i = 0; i < colsA.length; i++){
+    var na = normH(colNameOf('A', colsA[i]));
+    for (var j = 0; j < state.B.width; j++){
+      if (used[j]) continue;
+      if (normH(colNameOf('B', j)) === na){ outB.push(j); used[j] = 1; break; }
+    }
+  }
+  if (!outB.length){ toast('表B里没有和表A同名的列，请手动勾选', true); return; }
+  state.keyIndexB = -1;
+  $('keySelB').value = '-1';
+  state.keyColsB = outB;
+  state.linkKey = false;
+  renderComboBox();
+  renderMapChips();
+  analyze();
+  scheduleSaveDraft();
+  toast('已按列名给表B配对 ' + outB.length + ' 列');
+}
+
+/* ---------- Excel 文件导入（本机浏览器内解析，不上传） ---------- */
+var XLSX_URL = 'https://xtzl.github.io/issue-vault/assets/vendor/xlsx.full.min.js';
+var xlsxLoading = false, xlsxWaiters = [];
+
+function ensureXLSX(cb){
+  if (window.XLSX){ cb(true); return; }
+  xlsxWaiters.push(cb);
+  if (xlsxLoading) return;
+  xlsxLoading = true;
+  var sc = document.createElement('script');
+  sc.src = XLSX_URL;
+  sc.onload = function(){
+    xlsxLoading = false;
+    var l = xlsxWaiters; xlsxWaiters = [];
+    for (var i = 0; i < l.length; i++) l[i](!!window.XLSX);
+  };
+  sc.onerror = function(){
+    xlsxLoading = false;
+    var l = xlsxWaiters; xlsxWaiters = [];
+    for (var i = 0; i < l.length; i++) l[i](false);
+  };
+  document.head.appendChild(sc);
+}
+
+function importFile(side, file){
+  if (!file) return;
+  var name = file.name || '';
+  var ext = (name.match(/\.([a-z0-9]+)$/i) || ['', ''])[1].toLowerCase();
+  if (ext === 'xlsx' || ext === 'xlsm' || ext === 'xls'){
+    var fr = new FileReader();
+    fr.onload = function(e){
+      ensureXLSX(function(ok){
+        if (!ok){ toast('Excel 解析组件加载失败（首次使用需要联网），可改为从 Excel 复制粘贴', true); return; }
+        importWorkbook(side, e.target.result, name);
+      });
+    };
+    fr.onerror = function(){ toast('读取文件失败', true); };
+    fr.readAsArrayBuffer(file);
+    return;
+  }
+  if (!/^(csv|txt|tsv)$/.test(ext)){ toast('支持 .xlsx / .xls / .csv / .txt 文件', true); return; }
+  var rd = new FileReader();
+  rd.onload = function(ev){
+    var bytes = new Uint8Array(ev.target.result);
+    var text;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+    catch(err){ try { text = new TextDecoder('gbk').decode(bytes); } catch(e2){ text = new TextDecoder('utf-8').decode(bytes); } }
+    $('input' + side).value = String(text || '');
+    state['book' + side] = null;
+    var ss = $('sheet' + side); if (ss){ ss.hidden = true; ss.innerHTML = ''; }
+    $('hdr' + side).dataset.touched = '';
+    state.restoredPairs = false;
+    state.colSig = '';
+    recompute();
+    toast('已导入 ' + name);
+  };
+  rd.onerror = function(){ toast('读取文件失败', true); };
+  rd.readAsArrayBuffer(file);
+}
+
+function cellToText(v){
+  if (v === null || v === undefined) return '';
+  if (v instanceof Date){
+    var p2 = function(n){ return (n < 10 ? '0' : '') + n; };
+    var ds = v.getFullYear() + '-' + p2(v.getMonth() + 1) + '-' + p2(v.getDate());
+    if (v.getHours() || v.getMinutes() || v.getSeconds()) ds += ' ' + p2(v.getHours()) + ':' + p2(v.getMinutes()) + ':' + p2(v.getSeconds());
+    return ds;
+  }
+  if (typeof v === 'number'){
+    if (!isFinite(v)) return '';
+    return String(Math.round(v * 1e6) / 1e6);
+  }
+  if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+  return String(v);
+}
+
+function importWorkbook(side, buffer, filename){
+  try {
+    var wb = window.XLSX.read(new Uint8Array(buffer), { type: 'array', cellDates: false });
+    var sheets = [];
+    for (var si = 0; si < wb.SheetNames.length; si++){
+      var nm = wb.SheetNames[si];
+      var ws = wb.Sheets[nm];
+      if (!ws) continue;
+      /* raw:true 保留真实数值（Excel 的显示格式会把 1.5 四舍五入成 2，不能拿显示文本做核对） */
+      var rows = window.XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+      var kept = [];
+      for (var r = 0; r < rows.length; r++){
+        var arr = rows[r] || [], out = [], has = false;
+        for (var c = 0; c < arr.length; c++){
+          var tv = cellToText(arr[c]);
+          out.push(tv);
+          if (tv !== '') has = true;
+        }
+        if (has) kept.push(out);
+      }
+      if (kept.length) sheets.push({ name: nm, rows: kept });
+    }
+    if (!sheets.length){ toast('这个工作簿里没有数据', true); return; }
+    state['book' + side] = { file: filename, sheets: sheets, idx: 0 };
+    var sel = $('sheet' + side);
+    if (sel){
+      if (sheets.length > 1){
+        var h = '';
+        for (var k = 0; k < sheets.length; k++) h += '<option value="' + k + '">' + esc(sheets[k].name) + '</option>';
+        sel.innerHTML = h;
+        sel.hidden = false;
+        sel.value = '0';
+      } else { sel.hidden = true; sel.innerHTML = ''; }
+    }
+    applySheet(side, 0);
+  } catch(err){
+    toast('读取 Excel 失败：' + (err && err.message ? err.message : '文件可能已损坏'), true);
+  }
+}
+
+function applySheet(side, idx){
+  var book = state['book' + side];
+  if (!book || !book.sheets[idx]) return;
+  book.idx = idx;
+  var rows = book.sheets[idx].rows;
+  var lines = [];
+  for (var r = 0; r < rows.length; r++){
+    var arr = rows[r], cells = [];
+    for (var c = 0; c < arr.length; c++){
+      var v = arr[c];
+      cells.push(String(v === null || v === undefined ? '' : v).replace(/\t/g, ' ').replace(/\r?\n/g, ' '));
+    }
+    lines.push(cells.join('\t'));
+  }
+  $('input' + side).value = lines.join('\n');
+  $('hdr' + side).dataset.touched = '';
+  state.restoredPairs = false;
+  state.colSig = '';
+  recompute();
+  var sels = $('sheet' + side);
+  if (sels) sels.value = String(idx);
+  toast('已导入 ' + book.file + ' · 工作表「' + book.sheets[idx].name + '」' + book.sheets[idx].rows.length + ' 行');
+}
+
+/* ============================================================
    主流程
    ============================================================ */
 var booting = true;
@@ -2670,13 +3626,13 @@ function updateMeta(){
       el.className = 'pane-meta';
       return;
     }
-    el.textContent = info.rows.length + ' 行 × ' + info.width + ' 列' + (info.hasHeader ? ' · 含标题' : '');
+    el.textContent = info.rows.length + ' 行 × ' + info.width + ' 列' + (info.hasHeader ? ' · 含标题' : '') + (info.type ? ' · ' + (TYPE_LABELS[info.type] || info.type) : '');
     el.className = 'pane-meta ok';
   });
 }
 
 function autoJump(){
-  var target = $('stats');
+  var target = document.body.classList.contains('rules-only') ? ($('rulesCard') || $('stats')) : $('stats');
   if (!target || !target.scrollIntoView) return;
   var rect = target.getBoundingClientRect();
   if (rect.top < window.innerHeight * 0.55) return;
@@ -2686,6 +3642,7 @@ function autoJump(){
 
 function recompute(){
   var prevHad = !!(state.A && state.B && state.A.rows.length && state.B.rows.length);
+  var prevRuleTotal = (state.rules && state.rules.total) || 0;
   state.A = readSide('A');
   state.B = readSide('B');
   updateMeta();
@@ -2702,7 +3659,11 @@ function recompute(){
     if (state.restoredPairs){
       state.restoredPairs = false;
       state.pairs = prunePairs(state.pairs);
+    } else if (applyStockPreset()){
+      /* 识别为「库存变更表 + 历史库存表」：已自动配好组合键与对照列 */
     } else {
+      state.keyColsA = [];
+      state.keyColsB = [];
       guessKeys();
       state.pairs = prunePairs(guessPairs(false));
       setPairStatus(state.pairs.length ? ('✓ 已自动匹配 ' + state.pairs.length + ' 列对照，可手动调整') : '');
@@ -2720,12 +3681,21 @@ function recompute(){
     /* 有结果时自动把输入区收成紧凑模式，让结果直接露出来（输入框上方仍可一键展开修改） */
     if (!state.collapsed){ state.collapsed = true; syncCollapseUI(); }
     autoJump();
-    var cc = state.result.counts;
-    if (cc.diff + cc.onlyA + cc.onlyB + cc.fuzzy > 0){
-      toast('比对完成：只A ' + cc.onlyA + ' · 只B ' + cc.onlyB + ' · 值不同 ' + cc.diff + (cc.fuzzy ? ' · 近似 ' + cc.fuzzy : ''));
+    if (state.rules && state.rules.hideDiff){
+      toast('已识别为库存表比对：发现 ' + state.rules.total + ' 个差异点，见下方「智能核对」');
     } else {
-      toast('比对完成：全部一致，共 ' + cc.same + ' 条');
+      var cc = state.result.counts;
+      if (cc.diff + cc.onlyA + cc.onlyB + cc.fuzzy > 0){
+        toast('比对完成：只A ' + cc.onlyA + ' · 只B ' + cc.onlyB + ' · 值不同 ' + cc.diff + (cc.fuzzy ? ' · 近似 ' + cc.fuzzy : ''));
+      } else {
+        toast('比对完成：全部一致，共 ' + cc.same + ' 条');
+      }
     }
+  } else if (!booting && !hadNow && !prevRuleTotal && state.rules && state.rules.total){
+    /* 只贴了一张业务表（对账表 / 库存表）：直接露出智能核对结果 */
+    if (!state.collapsed){ state.collapsed = true; syncCollapseUI(); }
+    autoJump();
+    toast('已识别为' + state.rules.types.map(function(t){ return t.label; }).join(' + ') + '，发现 ' + state.rules.total + ' 个差异点');
   }
   setLoading(false);
 }
@@ -2767,6 +3737,9 @@ function swapSides(){
   $('inputA').value = $('inputB').value;
   $('inputB').value = ta;
   var k = state.keyIndexA; state.keyIndexA = state.keyIndexB; state.keyIndexB = k;
+  var kc = state.keyColsA; state.keyColsA = state.keyColsB; state.keyColsB = kc;
+  var bk = state.bookA; state.bookA = state.bookB; state.bookB = bk;
+  ['A', 'B'].forEach(function(sd){ var ss = $('sheet' + sd); if (ss){ ss.hidden = true; ss.innerHTML = ''; } });
   for (var i = 0; i < state.pairs.length; i++){ var p = state.pairs[i]; var t = p.a; p.a = p.b; p.b = t; }
   $('hdrA').dataset.touched = '';
   $('hdrB').dataset.touched = '';
@@ -2795,7 +3768,17 @@ function clearAll(){
   state.expanded = -1;
   state.keyIndexA = 0;
   state.keyIndexB = 0;
+  state.keyColsA = [];
+  state.keyColsB = [];
   state.linkKey = true;
+  state.ruleFilter = 'all';
+  state.rules = null;
+  state.bookA = null;
+  state.bookB = null;
+  ['A', 'B'].forEach(function(sd){
+    var ss = $('sheet' + sd); if (ss){ ss.hidden = true; ss.innerHTML = ''; }
+    var fi = $('file' + sd); if (fi) fi.value = '';
+  });
   state.sort = 'default';
   state.groupCol = -1;
   state.amountTol = 0;
@@ -2826,22 +3809,124 @@ function bind(){
   $('keySelA').addEventListener('change', function(){
     var v = parseInt(this.value, 10);
     state.keyIndexA = isNaN(v) ? 0 : v;
+    if (state.keyIndexA === -1 && state.A){
+      var va = [];
+      for (var vi = 0; vi < state.keyColsA.length; vi++){ if (state.keyColsA[vi] < state.A.width) va.push(state.keyColsA[vi]); }
+      state.keyColsA = va.length ? va : (state.A.width >= 2 ? [0, 1] : [0]);
+    }
     if (state.linkKey){
-      if (state.B && state.keyIndexA < state.B.width){
+      if (state.keyIndexA === -1){
+        if (state.B && state.B.width >= 2){
+          state.keyIndexB = -1;
+          state.keyColsB = state.keyColsA.slice();
+        } else {
+          state.linkKey = false;
+        }
+      } else if (state.B && state.keyIndexA < state.B.width){
         state.keyIndexB = state.keyIndexA;
-        $('keySelB').value = String(state.keyIndexB);
       } else {
         state.linkKey = false;
       }
     }
+    rebuildColumnUI();
+    renderComboBox();
     analyze();
+    scheduleSaveDraft();
   });
 
   $('keySelB').addEventListener('change', function(){
     var v = parseInt(this.value, 10);
     state.keyIndexB = isNaN(v) ? 0 : v;
+    if (state.keyIndexB === -1 && state.B){
+      var vb = [];
+      for (var vj = 0; vj < state.keyColsB.length; vj++){ if (state.keyColsB[vj] < state.B.width) vb.push(state.keyColsB[vj]); }
+      state.keyColsB = vb.length ? vb : (state.B.width >= 2 ? [0, 1] : [0]);
+    }
     state.linkKey = (state.keyIndexB === state.keyIndexA);
+    rebuildColumnUI();
+    renderComboBox();
     analyze();
+    scheduleSaveDraft();
+  });
+
+  /* 组合键：勾选 / 取消某一列 */
+  $('comboBox').addEventListener('click', function(e){
+    var btn = e.target.closest('.combo-chip');
+    if (!btn) return;
+    var side = btn.getAttribute('data-side');
+    var col = parseInt(btn.getAttribute('data-col'), 10);
+    if (isNaN(col)) return;
+    var key = side === 'A' ? 'keyColsA' : 'keyColsB';
+    var cur = keyColsOf(side, -1).slice();
+    var pos = cur.indexOf(col);
+    if (pos >= 0){
+      if (cur.length <= 1){ toast('组合键至少要保留 1 列', true); return; }
+      cur.splice(pos, 1);
+    } else {
+      cur.push(col);
+    }
+    cur.sort(function(a, b){ return a - b; });
+    state[key] = cur;
+    renderComboBox();
+    analyze();
+    renderMapChips();
+    scheduleSaveDraft();
+  });
+  $('btnComboSame').addEventListener('click', comboAutoPair);
+  $('btnComboEdit').addEventListener('click', function(){
+    state.comboOpen = !state.comboOpen;
+    renderComboBox();
+  });
+
+  /* 智能核对：筛选 / 复制 / 导出 */
+  $('ruleChips').addEventListener('click', function(e){
+    var chip = e.target.closest('.rchip');
+    if (!chip) return;
+    var r = chip.getAttribute('data-rule') || 'all';
+    state.ruleFilter = (state.ruleFilter === r && r !== 'all') ? 'all' : r;
+    renderRules();
+    scheduleSaveDraft();
+  });
+  $('btnRulesCopy').addEventListener('click', function(){
+    var tsv = buildRulesTSV();
+    if (!tsv){ toast('当前没有可复制的差异点', true); return; }
+    copyText(tsv).then(function(ok){
+      toast(ok ? ('已复制 ' + rulesFiltered().length + ' 条差异点，可直接粘进 Excel') : '复制失败', !ok);
+    });
+  });
+  $('btnRulesCsv').addEventListener('click', function(){
+    var csv = buildRulesCSV();
+    if (!csv){ toast('当前没有可导出的差异点', true); return; }
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    var types = (state.rules && state.rules.types) || [];
+    var tag = types.length === 1 ? (TYPE_LABELS[types[0].type] || '业务表') : (types.length > 1 ? '库存核对' : '差异点');
+    a.download = tag + '_差异点_' + stamp() + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1500);
+    toast('已导出 ' + rulesFiltered().length + ' 条差异点');
+  });
+
+  /* Excel 文件导入：选文件 / 切换工作表 */
+  ['A', 'B'].forEach(function(side){
+    var fi = $('file' + side);
+    if (fi){
+      fi.addEventListener('change', function(){
+        var f = this.files && this.files[0];
+        importFile(side, f);
+        this.value = '';
+      });
+    }
+    var ss = $('sheet' + side);
+    if (ss){
+      ss.addEventListener('change', function(){
+        applySheet(side, parseInt(this.value, 10) || 0);
+      });
+    }
   });
 
   $('modeSeg').addEventListener('click', function(e){
@@ -3242,28 +4327,7 @@ function bind(){
       ta.style.background = '';
       var f = e.dataTransfer.files && e.dataTransfer.files[0];
       if (!f) return;
-      if (!/\.(csv|txt|tsv)$/i.test(f.name)){
-        toast('请拖入 .csv / .txt / .tsv 文件，或直接从 Excel 复制粘贴', true);
-        return;
-      }
-      var reader = new FileReader();
-      reader.onload = function(ev){
-        var buf = ev.target.result;
-        var bytes = new Uint8Array(buf);
-        var text;
-        /* Excel 导出的 CSV 常是 GBK，先尝试 UTF-8 严格解码，失败再按 GBK */
-        try {
-          text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-        } catch(err){
-          try { text = new TextDecoder('gbk').decode(bytes); } catch(e2){ text = new TextDecoder('utf-8').decode(bytes); }
-        }
-        ta.value = String(text || '');
-        $('hdr' + side).dataset.touched = '';
-        state.restoredPairs = false;
-        state.colSig = '';
-        recompute();
-      };
-      reader.readAsArrayBuffer(f);
+      importFile(side, f);
     });
   });
 }
@@ -3296,6 +4360,8 @@ function snapshotDraft(){
     b: $('inputB').value,
     ka: state.keyIndexA,
     kb: state.keyIndexB,
+    kca: state.keyColsA,
+    kcb: state.keyColsB,
     lk: state.linkKey,
     pairs: state.pairs.map(function(p){ return { a: p.a, b: p.b, sum: !!p.sum }; }),
     m: state.matchMode,
@@ -3322,6 +4388,8 @@ function applyDraft(d){
   if (d.b) $('inputB').value = d.b;
   if (typeof d.ka === 'number') state.keyIndexA = d.ka;
   if (typeof d.kb === 'number') state.keyIndexB = d.kb;
+  if (Object.prototype.toString.call(d.kca) === '[object Array]') state.keyColsA = d.kca.map(function(x){ return x | 0; });
+  if (Object.prototype.toString.call(d.kcb) === '[object Array]') state.keyColsB = d.kcb.map(function(x){ return x | 0; });
   if (typeof d.lk === 'boolean') state.linkKey = d.lk;
   if (Object.prototype.toString.call(d.pairs) === '[object Array]'){
     state.pairs = d.pairs.map(function(p){ return { a: p.a | 0, b: p.b | 0, sum: !!p.sum }; });
@@ -3468,7 +4536,17 @@ window.__DIFF__ = {
   buildKeyList: buildKeyList,
   buildReasonText: buildReasonText,
   recordDelta: recordDelta,
-  groupBlock: groupBlock
+  groupBlock: groupBlock,
+  computeRules: computeRules,
+  renderRules: renderRules,
+  detectTypeFromHeader: detectTypeFromHeader,
+  buildRulesTSV: buildRulesTSV,
+  buildRulesCSV: buildRulesCSV,
+  importWorkbook: importWorkbook,
+  applySheet: applySheet,
+  importFile: importFile,
+  keyColsOf: keyColsOf,
+  applyStockPreset: applyStockPreset
 };
 
 /* 输入框提示文案用 JS 设置，避免 HTML 属性里换行转义问题 */
@@ -3476,7 +4554,7 @@ function setPlaceholders(){
   var ph = '从 Excel 选中区域 → Ctrl+C → 在这里 Ctrl+V\n\n' +
     '· 支持多列，第一行可以是标题行\n' +
     '· 空行会自动忽略\n' +
-    '· 也可以直接拖入 .csv / .txt 文件';
+    '· 也可以点「导入 Excel」或直接拖入 .xlsx / .xls / .csv 文件';
   $('inputA').placeholder = ph;
   $('inputB').placeholder = ph;
 }
